@@ -46,6 +46,11 @@ single material-point test, this calculation repeatedly invokes the material rou
 points following different stress histories and uses the returned tangent within the global
 finite-element equilibrium iterations.
 
+!!! warning "Computed with the previous version"
+    Both curves of the figure were computed with the previous version of the constitutive module
+    (release `2026-08`). The benchmark has not been recomputed with the present version, whose UMAT has not been
+    run in Abaqus yet.
+
 ## Input files
 
 The Abaqus files for this benchmark are shipped with the repository in

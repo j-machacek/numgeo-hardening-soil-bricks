@@ -9,8 +9,9 @@
 ! DESCRIPTION:
 !> Expose constitutive model implementations of numgeo to the Abaqus user subroutine UMAT.
 !> The implementation is designed to be flexible and allows to easily add new constitutive
-!> models. The Hardening Soil (Matsuoka-Nakai, Bricks) model has no optional integration
-!> properties, so the wrapper simply forwards the standard UMAT arguments to the model.
+!> models. The wrapper forwards the standard UMAT arguments to the model. The optional property
+!> props(17) selects the tangent operator returned to the driver (1 = elastic operator, default;
+!> 2 = consistent tangent).
 !
 !> The following models are currently exposed:
 !>* Hardening-Soil-MN-Bricks : Hardening Soil model with Matsuoka-Nakai yield surface and the
@@ -19,13 +20,9 @@
 !>### History
 !>* 11.04.2026, J. Machacek - Initial version
 !>* 01.06.2026, J. Machacek - Reworked for the standalone Hardening Soil release
-!>* 02.07.2026, J. Machacek - Switched to the Hardening-Soil-MN-Bricks model (small-strain
-!                            stiffness extension): nprops 14->16, nstatev 5->73, calls
-!                            hardening_soil_MN_bricks / optimize_hs_bricks_internal_constants.
-!                            Model identifier now matched with an exact string comparison
-!                            instead of index(model,...)>0: a substring match is unsafe once
-!                            another model name is a prefix of this one (as is the case here,
-!                            'Hardening-Soil-MN' is a prefix of 'Hardening-Soil-MN-Bricks').
+!>* 02.07.2026, J. Machacek - Switched to the Hardening-Soil-MN-Bricks model (small-strain stiffness extension): nprops 14->16, nstatev 5->73, calls hardening_soil_MN_bricks / optimize_hs_bricks_internal_constants. Model identifier now matched with an exact string comparison instead of index(model,...)>0: a substring match is unsafe once another model name is a prefix of this one (as is the case here, 'Hardening-Soil-MN' is a prefix of 'Hardening-Soil-MN-Bricks').
+!>* 10.11.2026, J. Machacek - Interface of the synchronised constitutive module: stop if the model requests a cutback (the driver cannot repeat an increment); optional props(17) = tangent operator (1 = elastic operator, default; 2 = consistent tangent)
+!>* 15.11.2026, J. Machacek - Eiref = 0: Eiref determined at the first call (optimize_hs_bricks_initial_stiffness), together with alpha and Hpp if both are zero
 !
 !=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~=~
   
@@ -40,7 +37,8 @@ subroutine umat(stress,statev,ddsdde,sse,spd,scd,rpl,ddsddt,drplde,drpldt, &
 
   ! For compatibility with numgeo
   use precision_, only: rk, ik
-  use material_hardening_soil_MN_bricks_, only: hardening_soil_MN_bricks, optimize_hs_bricks_internal_constants
+  use material_hardening_soil_MN_bricks_, only: hardening_soil_MN_bricks, optimize_hs_bricks_internal_constants, &
+                                                optimize_hs_bricks_initial_stiffness
 
   implicit none
 
@@ -58,9 +56,13 @@ subroutine umat(stress,statev,ddsdde,sse,spd,scd,rpl,ddsddt,drplde,drpldt, &
   character*50 :: model                     ! string for identifying the material model to be called
 
   integer(ik), parameter :: NPROPS_REQUIRED = 16    ! Hardening-Soil-MN-Bricks: props(15)=gamma07, props(16)=G0ref
+  integer(ik), parameter :: NPROPS_OPTIONAL = 17    ! with the optional props(17) = tangent operator (1 or 2)
   integer(ik), parameter :: NSTATEV_REQUIRED = 73   ! statev(6)=Gm, statev(7)=n_bricks, statev(8:73)=brick strain history
 
   integer(ik) :: isp                         ! position of the first blank after the model name token
+  integer(ik) :: tangent                     ! tangent operator: 1 = elastic operator (default), 2 = consistent tangent
+  logical :: request_cutback                 ! the model found no admissible stress state for this strain increment
+  logical :: calibrate_cap                   ! alpha and Hpp are both given as zero and determined here
 
   !
   ! Evaluate material model identifier and call corresponding constitutive model routine
@@ -87,8 +89,9 @@ subroutine umat(stress,statev,ddsdde,sse,spd,scd,rpl,ddsddt,drplde,drpldt, &
     ! found in the online numgeo documentation:
     ! https://j-machacek.github.io/numgeo/
 
-    if (nprops /= NPROPS_REQUIRED) then
-      write(*,*) 'Error: nprops not correct for Hardening-Soil-MN-Bricks model. required nprops = ', NPROPS_REQUIRED
+    if (nprops /= NPROPS_REQUIRED .and. nprops /= NPROPS_OPTIONAL) then
+      write(*,*) 'Error: nprops not correct for Hardening-Soil-MN-Bricks model. required nprops = ', NPROPS_REQUIRED, &
+                 ' (or ', NPROPS_OPTIONAL, ' with the optional props(17) = tangent operator)'
       stop
     end if
 
@@ -97,24 +100,62 @@ subroutine umat(stress,statev,ddsdde,sse,spd,scd,rpl,ddsddt,drplde,drpldt, &
       stop
     end if
 
-    ! The Hardening Soil (MN, Bricks) model has no optional properties.
-    ! Note: props(13) = alpha and props(14) = Hpp are internal constants; they are obtained once
-    ! from the primary parameters using the routine optimize_hs_bricks_internal_constants (see
-    ! README, or use the standalone calibration tool in tools/calibrate_hs_bricks.f90).
+    ! Optional property props(17): tangent operator returned in ddsdde. 1 (default, nprops = 16): elastic
+    ! operator of the stress update; 2: consistent tangent (finite differences of the stress update,
+    ! unsymmetric).
+    tangent = 1_ik
+    if (nprops == NPROPS_OPTIONAL) then
+      tangent = nint(props(NPROPS_OPTIONAL), kind=ik)
+      if (abs(props(NPROPS_OPTIONAL) - real(tangent, kind=rk)) > 1.0e-12_rk .or. &
+          (tangent /= 1_ik .and. tangent /= 2_ik)) then
+        write(*,*) 'Error: props(17) (tangent operator) of the Hardening-Soil-MN-Bricks model must be 1 or 2. ', &
+                   'props(17) = ', props(NPROPS_OPTIONAL)
+        stop
+      end if
+    end if
+
+    ! Note: props(12) = Eiref, props(13) = alpha and props(14) = Hpp are internal constants; given as zero,
+    ! they are obtained once from the primary parameters, as numgeo does when it reads the material
+    ! (see README, or use the standalone calibration tool in tools/calibrate_hs_bricks.f90):
+    ! Eiref = 0: Eiref such that a simulated drained triaxial test reproduces E50ref
+    ! (optimize_hs_bricks_initial_stiffness), together with alpha and Hpp if both are given as zero;
+    ! Eiref > 0 and alpha = Hpp = 0: alpha and Hpp (optimize_hs_bricks_internal_constants).
     ! The scalar model time argument is unused by the model; time(1) (step time) is passed.
 
-    if ( props(13) <= 1e-6_rk .and. props(14) <= 1e-6_rk ) then
-      ! should be executed only once at the very beginning of an analysis
-      ! since Incremental driver is serial by nature, this is easily done here
-      ! in Abaqus another approach will be required, e.g.
-      ! 1) using statevs to store the two parameters. Then the material model needs some modification.
-      ! 2) using uexternaldb to interact with abaqus before the first call of the constitutive model
+    ! should be executed only once at the very beginning of an analysis
+    ! since Incremental driver is serial by nature, this is easily done here
+    ! in Abaqus another approach will be required, e.g.
+    ! 1) using statevs to store the parameters. Then the material model needs some modification.
+    ! 2) using uexternaldb to interact with abaqus before the first call of the constitutive model
+    calibrate_cap = props(13) <= 1e-6_rk .and. props(14) <= 1e-6_rk
+    if ( props(12) <= 1e-6_rk ) then
+      call optimize_hs_bricks_initial_stiffness(props, NPROPS_REQUIRED, calibrate_cap)
+      if (calibrate_cap) then
+        write(*,*) 'Hardening-Soil-MN-Bricks model determined internal constants using optimisation process: ' // &
+                   'Eiref = ', props(12), ', alpha = ', props(13), ', Hpp = ', props(14), '.'
+      else
+        write(*,*) 'Hardening-Soil-MN-Bricks model determined internal constants using optimisation process: ' // &
+                   'Eiref = ', props(12), '.'
+      end if
+    else if ( calibrate_cap ) then
       call optimize_hs_bricks_internal_constants(props, NPROPS_REQUIRED)
       write(*,*) 'Hardening-Soil-MN-Bricks model determined internal constants using optimisation process: ' // &
                  'alpha = ', props(13), ', Hpp = ', props(14), '.'
     end if
 
-    call hardening_soil_MN_bricks(stress,statev,ddsdde,dstran,time(1),dtime,ntens,nstatev,props,nprops,kstep,kinc)
+    ! The state of the first increment of the analysis is initialised by the model for kstep = 1 and kinc = 1.
+    ! The zero-load call of the driver at the start of a step (kstep = 0, kinc = 0) only returns the stiffness.
+    request_cutback = .false.
+    call hardening_soil_MN_bricks(stress,statev,ddsdde,dstran,time(1),dtime,ntens,nstatev,props,nprops,kstep,kinc, &
+                                  request_cutback,tangent)
+
+    ! No admissible stress state was found for this strain increment: the model has left stress and state
+    ! variables unchanged. The driver cannot repeat an increment with a smaller size.
+    if (request_cutback) then
+      write(*,*) 'Error: the Hardening-Soil-MN-Bricks model found no admissible stress state in step ', kstep, &
+                 ', increment ', kinc, '. Reduce the size of the increments in test.inp.'
+      stop
+    end if
 
   else
 

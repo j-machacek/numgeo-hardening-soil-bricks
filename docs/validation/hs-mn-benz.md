@@ -43,6 +43,12 @@ Benz&nbsp;[3].
 Agreement is very good across all six tests and the full strain range shown, for both the
 stress&ndash;strain response and the volumetric/effective-stress-path behaviour.
 
+The curves were computed with the [incremental driver](../components/incremental-driver.md) of this
+version, with 2000 increments per test (drained: axial strain to $10\,\%$ at constant radial stress;
+undrained: axial strain to $8\,\%$ at constant volume). Against the release `2026-08` the drained stress
+ratio changes by at most $1.1\,\%$ and the undrained deviatoric stress by $-0.8$ to $+0.5\,\%$ for axial
+strains above $0.2\,\%$ (see [Changes](../changes.md)).
+
 !!! info "Same parameters as the original base-model validation"
     This is the same dense Hostun sand parameter set used by Cocco &amp; Ruiz&nbsp;[4] in the
     original validation of the base UMAT this implementation builds on (against Plaxis, in their

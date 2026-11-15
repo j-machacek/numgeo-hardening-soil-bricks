@@ -122,7 +122,8 @@ The exact default location depends on your Abaqus version, for example:
   whitespace-delimited token, case-insensitively converted to upper case internally (Abaqus itself
   upper-cases material names before passing them to `UMAT`) — see
   [Model parameters](../parameters.md#model-identifier).
-- **`nprops = 16`**, **`*Depvar` = `73`** — see [Model parameters](../parameters.md).
+- **`nprops = 16`** (or `17` with the optional tangent operator, see below), **`*Depvar` = `73`** — see
+  [Model parameters](../parameters.md).
 - A complete, working element-test example (single axisymmetric `CAX4R` element with hourglass
   control, an initial step establishing the geostatic stress state, followed by a drained triaxial
   compression step) is shipped in `examples/umat/element test/triax-hs-bricks.inp` — see
@@ -135,16 +136,18 @@ The exact default location depends on your Abaqus version, for example:
   [Axisymmetric circular shallow foundation](../validation/circular-shallow-foundation.md) for the
   model definition, input-file links and the direct comparison with native numgeo.
 
-!!! danger "alpha and Hpp are NOT calibrated automatically here"
+!!! danger "alpha, Hpp and Ei are NOT calibrated automatically here"
     Unlike the [incremental driver](incremental-driver.md), this UMAT interface does **not** fall
-    back to calling `optimize_hs_bricks_internal_constants` automatically when `alpha`/`Hpp` are
-    zero. If it is called with `props(13) <= 1e-6` and `props(14) <= 1e-6`, it prints a message
-    telling you to use the [calibration tool](calibration.md) and **stops the analysis**:
+    back to calling `optimize_hs_bricks_internal_constants` or `optimize_hs_bricks_initial_stiffness`
+    automatically when `alpha`/`Hpp` or `Ei` are zero. If it is called with `props(12) <= 1e-6`, or
+    with `props(13) <= 1e-6` and `props(14) <= 1e-6`, it prints a message telling you to use the
+    [calibration tool](calibration.md) and **stops the analysis**:
 
     ```
-    Hardening-Soil-MN-Bricks model internal constants alpha and Hpp are zero. We suggest to
-    use the small executable numgeo-hs-bricks-calibration also shipped with this code to
-    calibrate the parameters beforehand and pass them via the props array
+    Error: the internal constants of the Hardening-Soil-MN-Bricks model are not given: Eiref
+    (props(12)) is zero, or alpha (props(13)) and Hpp (props(14)) are both zero. Determine them
+    beforehand with the executable numgeo-hs-bricks-calibration shipped with this code and pass
+    them via the props array.
     ```
 
     **Why:** the calibration is a small Newton iteration that is only meant to run once per
@@ -156,8 +159,42 @@ The exact default location depends on your Abaqus version, for example:
     state variable), the safer and simpler choice was made: **calibrate once, beforehand**, with
     the [standalone calibration tool](calibration.md) — remember to
     [start it from the command prompt](calibration.md), or the printed result will vanish with
-    the closing console window — and pass the resulting `alpha`/`Hpp` in as ordinary, fixed
+    the closing console window — and pass the resulting `alpha`/`Hpp` (and `Ei`) in as ordinary, fixed
     material properties.
+
+---
+
+## Tangent operator and cutbacks
+
+- **Tangent operator.** With 16 material constants `DDSDDE` is the elastic operator of the stress update, as
+  in the release `2026-08`: the Abaqus equilibrium iteration then converges linearly in plastic increments.
+  With a 17th constant equal to `2` the UMAT returns the consistent tangent (see
+  [Model parameters](../parameters.md#optional-property-tangent-operator)). It is unsymmetric, so the
+  material and the steps need `unsymm`:
+
+    ```
+    *User Material, constants=17, unsymm
+    30d3, 30d3, 90d3, 0.55, 0, 42, 16, 0.25
+    100, 0.4, 0.9, 65.5d3, 1.46, 72028, 2e-4, 108e3
+    2
+    ```
+
+- **Cutback.** If the model finds no admissible stress state for a strain increment (the return mapping and
+  the refined sub-increments fail, or the stress is not finite), it leaves stress and state variables
+  unchanged and the UMAT sets `PNEWDT = 0.25`: Abaqus abandons the increment and repeats it with a quarter
+  of the time increment.
+- **First increment.** The model initialises its state for `KSTEP = 1` and `KINC = 1` (see
+  [Model parameters](../parameters.md#state-variables-statev)). An analysis that is continued by a restart
+  does not pass this increment again and keeps the state variables of the restart file.
+- **Parallel execution.** The constitutive module has no module variables or saved data; every call works on
+  its arguments only.
+
+!!! warning "Status of the Abaqus verification"
+    The UMAT of this version was compiled as one file (`user.for`, free form, with the compiler options of
+    an Abaqus environment file) and its constitutive routine was exercised through the incremental driver,
+    which agrees with native numgeo (see [UMAT (Abaqus) vs. numgeo](../validation/umat-vs-numgeo.md)).
+    It has **not** been run in Abaqus yet: the Abaqus results shown in the validation pages were computed
+    with the release `2026-08`.
 
 ---
 

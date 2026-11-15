@@ -1,0 +1,77 @@
+# Changes
+
+## Development version (after release 2026-08)
+
+This entry applies to the development version `dev` of the code and of this documentation, i.e. to the
+branch `main` after the release `2026-08`. The release `2026-08` (see the version selector) contains and
+documents the previous version.
+
+The constitutive module `numgeo_hardening_soil_MN_bricks_.f90` is now the module of numgeo of
+15 November 2026 (numgeo-src commit `ce913ba`). The release `2026-08` was synchronised with numgeo in August 2026.
+
+!!! warning "Results change for existing inputs"
+    The same input gives slightly different results than with the release `2026-08` (see the
+    [table below](#how-much-the-results-change)). The internal constants `alpha` and `Hpp` of a parameter
+    set also change slightly and should be determined again with the
+    [calibration tool](components/calibration.md).
+
+### What changed in the model
+
+- The mobilised dilatancy angle is continuous at the critical-state friction angle.
+- The Matsuoka&ndash;Nakai failure surface is a second surface of the shear mechanism; states at failure
+  lie exactly on it.
+- The moduli of the shear yield function follow the current stress.
+- Strain increments larger than $4\times10^{-5}$ are integrated with sub-increments, the part beyond the
+  failure surface with sub-increments of $5\times10^{-6}$; results depend less on the increment size.
+- The state of the first increment is initialised from the stress at its start.
+- The local iterations converge on the yield functions and on the stress residual; failed return mappings
+  are detected, sub-increments are refined, and a cutback is requested if no admissible state is found.
+- At the corner of the failure surface and the cap, the cap counts as violated only beyond the tolerance of
+  its return mapping; a stress state on this corner is accepted.
+- `Ei = 0` is allowed: the initial stiffness is then determined such that a simulated drained triaxial test
+  reproduces `E50` (see [Model parameters](parameters.md#initial-stiffness-from-e50)).
+
+See [Theory](theory.md#stress-integration-of-this-version) for the details and the links to the numgeo
+theory manual.
+
+### What changed in the interfaces
+
+| Component | Change |
+|---|---|
+| UMAT (Abaqus) | 16 material constants work as before. Optional 17th constant: tangent operator (`2` = consistent tangent, needs `unsymm`). A cutback request of the model sets `PNEWDT = 0.25`. Stops with a message if `Ei = 0` is given, as for `alpha = Hpp = 0`. |
+| Incremental driver | Optional 17th property as for the UMAT. The wrapper stops with a message if the model requests a cutback. Output format one character wider (`g18.11`, same columns): the old format printed asterisks for values such as $-99.999999999996$. `Ei = 0`: `Ei` is determined at the first call, together with `alpha` and `Hpp` if both are zero. |
+| Calibration tool | Accepts a parameter file with 16 or 17 properties. Determines the constants given as zero, as numgeo does: `Ei` if it is zero, `alpha` and `Hpp` if both are zero. Given `alpha` and `Hpp` are kept; the release `2026-08` overwrote them. |
+| Compatibility layer | New routine `cartesian_to_principal_stress` (principal stresses by Jacobi iteration). |
+
+### How much the results change
+
+Release `2026-08` against the development version, both built with the same compiler (Intel `ifx`
+2023.2.0) and run with the same input:
+
+| Case | Change |
+|---|---|
+| [Incremental-driver example](examples.md#incremental-driver-example) (glacial till, drained triaxial compression, 5000 increments) | $q$: at most $0.5\,\text{kPa}$ (first increment); $-0.2\,\%$ at $\varepsilon_1 = 1\,\%$, $+0.01\,\%$ at $25\,\%$. $\varepsilon_v$: at most $0.008$ percentage points. |
+| [Benz, drained](validation/hs-mn-benz.md) (dense Hostun sand, 2000 increments) | Stress ratio: at most $-1.1\,\%$. $\varepsilon_v$: at most $0.011$ percentage points. |
+| [Benz, undrained](validation/hs-mn-benz.md) | $q$: $-0.8$ to $+0.5\,\%$ for $\varepsilon_{ax} > 0.2\,\%$, up to $-3.4\,\%$ below. |
+| Calibration, glacial till | `alpha` $0.514542 \rightarrow 0.514606$, `Hpp` $9867.2 \rightarrow 9856.7$ |
+| Calibration, dense Hostun sand ([example](examples.md#calibration-example) input) | `alpha` $1.447582 \rightarrow 1.447362$, `Hpp` $75207.8 \rightarrow 75067.3$ |
+| [Overshooting check](validation/hs-mn-bricks-overshoot.md), monotonic path up to $\sigma_a = 187\,\text{kPa}$ | Axial strain identical to four digits. |
+
+The shipped executables of the release `2026-08` were built with `ifx` 2025.3.2; the compiler alone changes
+the driver example by $6\times10^{-4}\,\text{kPa}$ at most.
+
+### What was checked
+
+- The constitutive module is the numgeo module except for its `use` statements and three lines of its
+  header history. In a stress-point driver built with the same compiler options both give identical results
+  (all 16 printed digits) on 76 stress and strain paths: four soils, stress vectors with four and six
+  components, with and without small-strain stiffness, `Ei` given and determined, both tangent operators.
+- The incremental driver of this version agrees with native numgeo to a relative stress difference of
+  $2\times10^{-9}$ or better on nine element tests
+  (see [UMAT (Abaqus) vs. numgeo](validation/umat-vs-numgeo.md#present-version-incremental-driver-vs-numgeo)).
+- The UMAT bundle (`user.for`) compiles as one free-form file with the compiler options of an Abaqus
+  environment file.
+- **Not checked:** the UMAT has not been run in Abaqus with this version. The Abaqus results of the
+  [element test](validation/umat-vs-numgeo.md) and of the
+  [circular shallow foundation](validation/circular-shallow-foundation.md), and the curve of the
+  [ZSoil comparison](validation/hs-mn-bricks-zsoil.md), stem from the release `2026-08`.

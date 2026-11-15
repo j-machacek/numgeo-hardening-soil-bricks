@@ -8,9 +8,9 @@ directly, without introducing any transcription error along the way.
 
 ## Test
 
-The [shipped UMAT example](../examples.md#umat-example) (`examples/umat/triax-hs-bricks.inp`) —
-a single axisymmetric element, drained triaxial compression to $-10\,\%$ axial strain, glacial
-till parameters with the BRICK extension active — run two ways: once through Abaqus/UMAT, once
+The [shipped UMAT example](../examples.md#umat-example) (`examples/umat/element test/triax-hs-bricks.inp`) —
+a single axisymmetric element, drained triaxial compression to $-10\,\%$ axial strain, dense Hostun
+sand parameters with the BRICK extension active — run two ways: once through Abaqus/UMAT, once
 through native numgeo, with identical material parameters and loading path.
 
 <figure class="hsb-fig-wrap" markdown>
@@ -27,6 +27,28 @@ first $0.2\,\%$ of axial strain where $q$ is changing most rapidly and the two r
 sizes differ; the volumetric strain $\varepsilon_v$ agrees to within $0.05$ percentage points
 throughout. At the end of loading the two paths agree almost exactly: $\Delta q = 0.02$&nbsp;kPa
 and $\Delta\varepsilon_v = 0.04$ percentage points.
+
+!!! warning "Computed with the previous version"
+    The Abaqus and numgeo curves of the figure and the numbers above were computed with the previous
+    version of the constitutive module (release `2026-08`). The UMAT of the present version has not been run in
+    Abaqus yet.
+
+## Present version: incremental driver vs. numgeo
+
+For the present version the same check was made between the incremental driver, which calls the same
+UMAT-convention wrapper and the same constitutive module, and native numgeo (single element, binary
+output with full precision):
+
+| Test (parameters of the element test above) | Largest stress difference |
+|---|---|
+| Drained triaxial compression to $-10\,\%$ in 400 increments, consistent tangent in both codes | $3\times10^{-7}$&nbsp;kPa (relative $6\times10^{-10}$) |
+| Eight strain-controlled paths (oedometric, undrained triaxial, simple shear, extension to failure, mixed; 8 to 250 increments; Hostun sand and glacial till) | $5\times10^{-9}$ to $3.5\times10^{-6}$&nbsp;kPa (relative $10^{-11}$ to $2\times10^{-9}$) |
+
+These differences are at the level of the tolerance of the local iterations of the model; the two
+executables are built with different floating-point options. With the default elastic operator and 100
+iterations per increment, the driver itself does not fully converge on the drained test (radial stress
+off by $0.12$&nbsp;kPa, axial stress by $0.6$&nbsp;kPa at the end); see
+[Incremental driver](../components/incremental-driver.md#optional-consistent-tangent).
 
 !!! info "What this does and doesn't validate"
     This comparison isolates the **UMAT translation layer** — it says nothing new about the

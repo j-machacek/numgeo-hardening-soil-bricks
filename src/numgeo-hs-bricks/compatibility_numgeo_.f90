@@ -21,6 +21,7 @@
 !> The following functionality is provided:
 !>* constants pi and sq3
 !>* cartesian_to_principal_stress_analytical - principal stresses from a Voigt stress vector
+!>* cartesian_to_principal_stress            - principal stresses and directions (Jacobi iteration)
 !>* roscoe_pq_voigt                          - Roscoe invariants p, q from a Voigt stress vector
 !>* invariant_J2                             - second deviatoric stress invariant J2
 !>* invariants_J2_J3                         - second and third deviatoric stress invariants J2, J3
@@ -29,9 +30,8 @@
 !>* get_eye                                  - identity matrix of arbitrary order
 !
 !>### History
-!>* 01.06.2026, J. Machacek - Trimmed for the standalone Hardening Soil release; only the routines
-!                            required by material_hardening_soil_MN_ are retained, everything
-!                            solely related to the hypoplasticity models has been removed.
+!>* 01.06.2026, J. Machacek - Trimmed for the standalone Hardening Soil release; only the routines required by material_hardening_soil_MN_ are retained, everything solely related to the hypoplasticity models has been removed.
+!>* 10.11.2026, J. Machacek - cartesian_to_principal_stress (Jacobi iteration) added: the closed-form routine loses half of the digits where two principal stresses are equal
 !=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~=~
 module compatibility_numgeo_
   use precision_, only: rk, ik
@@ -42,6 +42,7 @@ module compatibility_numgeo_
 
   public :: pi, sq3
   public :: cartesian_to_principal_stress_analytical
+  public :: cartesian_to_principal_stress
   public :: roscoe_pq_voigt
   public :: invariant_J2, invariants_J2_J3
   public :: matinv4x4, matinv6x6_gauss_jordan
@@ -139,6 +140,168 @@ module compatibility_numgeo_
     S(3) = sqJ2 * sin(lode - two_pi_thirds) + p
 
   end function cartesian_to_principal_stress_analytical
+
+
+  !=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~=~
+  !
+  !> author: Jan Machacek, jan-machacek@outlook.com
+  !> date: 24.10.2024
+  !
+  !> Calculates principal stresses and directions from cartesian stress vector
+  !> Based on the Eig_3 routine (Anura3D/Plaxis)
+  !> Changes to the order of voigt vector notation:
+  !> numgeo:         [xx, yy, zz, xy, xz, yz]
+  !> Anura3D/Plaxis: [xx, yy, zz, xy, yz, xz]
+  !
+  !>### History
+  !>* 24.10.2024, J. Machacek - Initial version
+  !>* 10.11.2026, J. Machacek - Added to the standalone compatibility layer (moduli of the cone yield function)
+  !
+  subroutine cartesian_to_principal_stress(ntens, stress, xN1, xN2, xN3, S1, S2, S3)
+    use precision_, only: rk, ik
+    implicit none
+    integer, intent(in) :: ntens
+    real(rk), intent(in), dimension(ntens) :: stress
+    real(rk), intent(out), dimension(3) :: xN1
+    real(rk), intent(out), dimension(3) :: xN2
+    real(rk), intent(out), dimension(3) :: xN3
+    real(rk), intent(out) :: S1
+    real(rk), intent(out) :: S2
+    real(rk), intent(out) :: S3
+    
+    real(rk) :: A(3, 3), V(3, 3), Tol, abs_max_s, tau, t, c, s
+    real(rk) :: sign_tau, a1p, a2p, a3p, v1p, v2p, v3p, ap1, ap2, ap3
+    integer :: it, itmax, i, j, k, ip, iq, is1, is2, is3, temp_it
+    real(rk) :: temp_s
+
+    ! Assign input stress tensor to 3x3 matrix A
+    A = 0.0_rk
+    A(1,1) = stress(1)     ! xx
+    A(1,2) = stress(4)     ! xy = yx
+    A(2,1) = A(1,2)        ! xy = yx
+    A(2,2) = stress(2)     ! yy
+    A(3,3) = stress(3)     ! zz
+    if (ntens == 6) then
+      A(2,3) = stress(6)   ! zy = yz
+      A(3,2) = A(2,3)      ! zy = yz
+      A(1,3) = stress(5)   ! zx = xz
+      A(3,1) = A(1,3)      ! zx = xz
+    end if
+
+    ! Set V to identity matrix
+    V = 0.0_rk
+    V(1,1) = 1.0_rk
+    V(2,2) = 1.0_rk
+    V(3,3) = 1.0_rk
+
+    ! Determine tolerance and initialize iteration variables
+    abs_max_s = maxval(abs(A))
+    Tol = 1.0d-20 * abs_max_s
+    it = 0
+    itmax = 50
+
+    ! Jacobi iteration to find eigenvalues and eigenvectors
+    do while (it < itmax .and. (abs(A(1,2)) + abs(A(2,3)) + abs(A(1,3))) > Tol)
+      it = it + 1
+      do k = 1, 3
+        if (k == 1) then
+          ip = 1
+          iq = 2
+        else if (k == 2) then
+          ip = 2
+          iq = 3
+        else
+          ip = 1
+          iq = 3
+        end if
+
+        if (abs(A(ip, iq)) > 1.0d-50) then
+          tau = (A(iq, iq) - A(ip, ip)) / (2.0_rk * A(ip, iq))
+          sign_tau = merge(1.0_rk, -1.0_rk, tau >= 0.0_rk)
+          t = sign_tau / (abs(tau) + sqrt(1.0_rk + tau * tau))
+          c = 1.0_rk / sqrt(1.0_rk + t * t)
+          s = t * c
+
+          ! Update matrix A
+          a1p = c * A(1,ip) - s * A(1,iq)
+          a2p = c * A(2,ip) - s * A(2,iq)
+          a3p = c * A(3,ip) - s * A(3,iq)
+          A(1,iq) = s * A(1,ip) + c * A(1,iq)
+          A(2,iq) = s * A(2,ip) + c * A(2,iq)
+          A(3,iq) = s * A(3,ip) + c * A(3,iq)
+          A(1,ip) = a1p
+          A(2,ip) = a2p
+          A(3,ip) = a3p
+
+          ! Update matrix V
+          v1p = c * V(1,ip) - s * V(1,iq)
+          v2p = c * V(2,ip) - s * V(2,iq)
+          v3p = c * V(3,ip) - s * V(3,iq)
+          V(1,iq) = s * V(1,ip) + c * V(1,iq)
+          V(2,iq) = s * V(2,ip) + c * V(2,iq)
+          V(3,iq) = s * V(3,ip) + c * V(3,iq)
+          V(1,ip) = v1p
+          V(2,ip) = v2p
+          V(3,ip) = v3p
+
+          ! Update remaining elements of matrix A
+          ap1 = c * A(ip,1) - s * A(iq,1)
+          ap2 = c * A(ip,2) - s * A(iq,2)
+          ap3 = c * A(ip,3) - s * A(iq,3)
+          A(iq,1) = s * A(ip,1) + c * A(iq,1)
+          A(iq,2) = s * A(ip,2) + c * A(iq,2)
+          A(iq,3) = s * A(ip,3) + c * A(iq,3)
+          A(ip,1) = ap1
+          A(ip,2) = ap2
+          A(ip,3) = ap3
+        end if
+      end do
+    end do
+
+    ! Principal values on diagonal of A
+    S1 = A(1,1)
+    S2 = A(2,2)
+    S3 = A(3,3)
+
+    ! Sort eigenvalues S1 <= S2 <= S3 and corresponding eigenvectors
+    is1 = 1
+    is2 = 2
+    is3 = 3
+
+    if (S1 > S2) then
+      temp_s = S2
+      S2 = S1
+      S1 = temp_s
+      temp_it = is2
+      is2 = is1
+      is1 = temp_it
+    end if
+
+    if (S2 > S3) then
+      temp_s = S3
+      S3 = S2
+      S2 = temp_s
+      temp_it = is3
+      is3 = is2
+      is2 = temp_it
+    end if
+
+    if (S1 > S2) then
+      temp_s = S2
+      S2 = S1
+      S1 = temp_s
+      temp_it = is2
+      is2 = is1
+      is1 = temp_it
+    end if
+
+    do i = 1, 3
+      xN1(i) = V(i,is1) ! first column
+      xN2(i) = V(i,is2) ! second column
+      xN3(i) = V(i,is3) ! third column
+    end do
+      
+  end subroutine cartesian_to_principal_stress
 
 
   !=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~=~

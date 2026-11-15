@@ -11,9 +11,12 @@ Hardening-Soil-MN-Bricks model.
 !!! info "Credit"
     The incremental driver itself (`incrementalDriver.f`) was implemented and is kindly provided
     by **Andrzej Niemunis**, and can be downloaded directly from
-    [soilmodels.com/idriver](https://soilmodels.com/idriver/). It is unmodified here and is fully
-    model-agnostic. Only the UMAT wrapper (`material_models.f90`) that dispatches to the
-    Hardening-Soil-MN-Bricks constitutive routine is specific to this repository.
+    [soilmodels.com/idriver](https://soilmodels.com/idriver/). It is fully model-agnostic and unmodified
+    here, with one exception: the output format is one character wider (`g18.11` instead of `g17.11`,
+    same column width), because the original format prints asterisks for values which round up to the
+    next power of ten, e.g. a lateral stress of $-99.999999999996$. Only the UMAT wrapper
+    (`material_models.f90`) that dispatches to the Hardening-Soil-MN-Bricks constitutive routine is
+    specific to this repository.
 
     The incrementalDriver has considerably more features than shown on this page (many more step
     and loading-path types, additional output options, ...). For anything beyond the basics
@@ -110,7 +113,39 @@ its working directory:
     calibration automatically unless `alpha` and `Hpp` are both left at `0` in `parameters.inp` —
     in that case `material_models.f90` calls `optimize_hs_bricks_internal_constants` once, at the
     first increment, and prints the calibrated values to the console (see
-    [Model parameters](../parameters.md#the-internal-constants-alpha-and-hpp)).
+    [Model parameters](../parameters.md#the-internal-constants-alpha-and-hpp)). With `Eiref = 0` it calls
+    `optimize_hs_bricks_initial_stiffness` instead, which determines `Ei`, together with `alpha` and `Hpp`
+    if both are zero (see [Model parameters](../parameters.md#initial-stiffness-from-e50)).
+
+---
+
+## Optional: consistent tangent
+
+The driver performs a fixed number of equilibrium iterations per increment (the second number of the step
+line in `test.inp`, `100` in the example) with the tangent operator returned by the model. With the default
+elastic operator, stress-controlled components converge slowly once the material yields. The driver then
+prints `I cannot apply the prescribed stress components` and continues with the remaining error: in the
+shipped example the radial stress deviates by up to $0.23\,\text{kPa}$ from the prescribed
+$-100\,\text{kPa}$.
+
+With the optional 17th property `tangent = 2` (see
+[Model parameters](../parameters.md#optional-property-tangent-operator)) the model returns the consistent
+tangent and the iteration converges: no such message, radial stress within $10^{-8}\,\text{kPa}$. Set
+`nprops` to `17` and append one line to `parameters.inp`:
+
+```
+    17           nprops
+    ...
+    60d3         G0
+    2            tangent
+```
+
+The run then takes longer, because the driver always performs all iterations and every one of them
+evaluates the tangent (shipped example: about 150 s instead of 13 s).
+
+If the model finds no admissible stress state for a strain increment, the wrapper stops with an error
+message: the driver cannot repeat an increment with a smaller size. Reduce the size of the increments in
+`test.inp` in that case.
 
 ---
 
@@ -182,7 +217,9 @@ small-strain stiffness ratio) and `statev(7)` (`n_bricks`, the number of current
     calibration automatically unless `alpha` and `Hpp` are both left at `0` in `parameters.inp` —
     in that case `material_models.f90` calls `optimize_hs_bricks_internal_constants` once, at the
     first increment, and prints the calibrated values to the console (see
-    [Model parameters](../parameters.md#the-internal-constants-alpha-and-hpp)).
+    [Model parameters](../parameters.md#the-internal-constants-alpha-and-hpp)). With `Eiref = 0` it calls
+    `optimize_hs_bricks_initial_stiffness` instead, which determines `Ei`, together with `alpha` and `Hpp`
+    if both are zero (see [Model parameters](../parameters.md#initial-stiffness-from-e50)).
 
 ---
 

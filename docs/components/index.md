@@ -8,10 +8,10 @@ differs between them — only the surrounding code that calls it does.
 | Component | Purpose | Source folder | Built by |
 |-----------|---------|----------------|----------|
 | [Incremental driver](incremental-driver.md) | Single-element simulations (oedometer, triaxial, ...) | `src/incremental-driver/` + shared `src/numgeo-hs-bricks/` | `VisualStudio/IncrementalDriver/` |
-| [Calibration tool](calibration.md) | Calibrates the internal constants `alpha` and `Hpp` | `src/numgeo-hs-bricks-calibration/` + shared `src/numgeo-hs-bricks/` | `VisualStudio/numgeo-hs-bricks-calibration/` |
+| [Calibration tool](calibration.md) | Calibrates the internal constants `alpha` and `Hpp` (and `Ei`, if it is given as zero) | `src/numgeo-hs-bricks-calibration/` + shared `src/numgeo-hs-bricks/` | `VisualStudio/numgeo-hs-bricks-calibration/` |
 | [UMAT (Abaqus) interface](umat.md) | Plugs the model into an Abaqus user-material build | `src/hs-bricks-umat/` + shared `src/numgeo-hs-bricks/` | Abaqus itself (`abaqus job=... user=user.for`); see the [UMAT page](umat.md) for the required compiler setting |
 
-All three read/write the same 16-entry `props` array and 73-entry `statev` array — see
+All three read/write the same 16-entry `props` array (with an optional 17th entry) and 73-entry `statev` array — see
 [Model parameters](../parameters.md) for the full layout, which applies identically to all three
 components below.
 

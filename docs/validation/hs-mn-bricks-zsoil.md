@@ -35,6 +35,11 @@ loop, continuing smoothly with no permanent offset or drift. An implementation t
 as the original HSS history-tensor mechanism does, see [Theory](../theory.md) — would instead
 show the post-loop curve permanently shifted from the monotonic one.
 
+!!! warning "Computed with the previous version"
+    The curve of this implementation in the figure was computed with the previous version of the
+    constitutive module (release `2026-08`). It has not been recomputed with the present version; the changes
+    to be expected are those of the other element tests (see [Changes](../changes.md)).
+
 !!! note "Why this comparison is the harder of the two"
     Because no other openly inspectable Matsuoka&ndash;Nakai implementation of the BRICK
     extension exists to compare against directly, this validation necessarily mixes two things —

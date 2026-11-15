@@ -26,11 +26,16 @@ loop at $\sigma_a = 180$&nbsp;kPa.
 </figure>
 
 The two loading histories are numerically indistinguishable after the loops close: the maximum
-deviation over the entire post-loop loading history is $0.28$&nbsp;kPa on $\sigma_a$, i.e.
-$0.16\,\%$ of the applied deviatoric stress range — at the numerical-tolerance level, not a
-partial or approximate closure.
+deviation over the entire post-loop loading history is $0.10$&nbsp;kPa on $\sigma_a$, i.e.
+$0.05\,\%$ of the applied deviatoric stress range — at the numerical-tolerance level, not a
+partial or approximate closure. At the final stress of $280$&nbsp;kPa the axial strains of the two
+histories are $12.584\,\%$ and $12.587\,\%$.
+
+The test was computed with the [incremental driver](../components/incremental-driver.md) of this version:
+axial-stress control (`*TriaxialS1`) in increments of $0.25$&nbsp;kPa, with the consistent tangent
+(`tangent = 2`), which this stress-controlled path needs to converge.
 
 !!! info "Reproducing this check"
     This is the same test used to validate the implementation in the accompanying software
-    publication. The standalone driver and raw output are not currently part of this repository's
+    publication. The input files and the raw output are not currently part of this repository's
     `examples/` folder; ask if you would like them added.

@@ -22,16 +22,10 @@
 !>### History
 !>* 11.04.2026, J. Machacek - Initial version (as part of the numgeo-hardening-soil repository)
 !>* 01.06.2026, J. Machacek - Reworked for the standalone Hardening Soil release
-!>* 02.07.2026, J. Machacek - Extracted into this minimal standalone UMAT library and switched to
-!                            the Hardening-Soil-MN-Bricks model (small-strain stiffness extension):
-!                            nprops 14->16, nstatev 5->73, calls hardening_soil_MN_bricks /
-!                            optimize_hs_bricks_internal_constants. Model identifier now matched
-!                            with an exact string comparison instead of index(model,...)>0: a
-!                            substring match is unsafe once another model name is a prefix of this
-!                            one (as is the case here, 'Hardening-Soil-MN' is a prefix of
-!                            'Hardening-Soil-MN-Bricks').
-!>* 21.08.2026, J. Machacek - Reject unsupported stress-vector layouts before entering the model
-!                           - Use modern character declarations
+!>* 02.07.2026, J. Machacek - Extracted into this minimal standalone UMAT library and switched to the Hardening-Soil-MN-Bricks model (small-strain stiffness extension): nprops 14->16, nstatev 5->73, calls hardening_soil_MN_bricks / optimize_hs_bricks_internal_constants. Model identifier now matched with an exact string comparison instead of index(model,...)>0: a substring match is unsafe once another model name is a prefix of this one (as is the case here, 'Hardening-Soil-MN' is a prefix of 'Hardening-Soil-MN-Bricks').
+!>* 21.08.2026, J. Machacek - Reject unsupported stress-vector layouts before entering the model; use modern character declarations
+!>* 10.11.2026, J. Machacek - Interface of the synchronised constitutive module: a cutback request of the model is passed to Abaqus through pnewdt; optional props(17) = tangent operator (1 = elastic operator, default; 2 = consistent tangent)
+!>* 15.11.2026, J. Machacek - Stop with a message also if Eiref (props(12)) is zero: it is determined with the calibration tool, as alpha and Hpp
 !
 !=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~=~
   
@@ -64,9 +58,12 @@ subroutine umat(stress,statev,ddsdde,sse,spd,scd,rpl,ddsddt,drplde,drpldt, &
   character(len=80) :: model                     ! string for identifying the material model to be called
 
   integer(ik), parameter :: NPROPS_REQUIRED = 16    ! Hardening-Soil-MN-Bricks: props(15)=gamma07, props(16)=G0ref
+  integer(ik), parameter :: NPROPS_OPTIONAL = 17    ! with the optional props(17) = tangent operator (1 or 2)
   integer(ik), parameter :: NSTATEV_REQUIRED = 73   ! statev(6)=Gm, statev(7)=n_bricks, statev(8:73)=brick strain history
 
   integer(ik) :: isp                         ! position of the first blank after the model name token
+  integer(ik) :: tangent                     ! tangent operator: 1 = elastic operator (default), 2 = consistent tangent
+  logical :: request_cutback                 ! the model found no admissible stress state for this strain increment
 
   !
   ! Evaluate material model identifier and call corresponding constitutive model routine
@@ -99,8 +96,9 @@ subroutine umat(stress,statev,ddsdde,sse,spd,scd,rpl,ddsddt,drplde,drpldt, &
     ! found in the online numgeo documentation:
     ! https://j-machacek.github.io/numgeo/
 
-    if (nprops /= NPROPS_REQUIRED) then
-      write(*,*) 'Error: nprops not correct for Hardening-Soil-MN-Bricks model. required nprops = ', NPROPS_REQUIRED
+    if (nprops /= NPROPS_REQUIRED .and. nprops /= NPROPS_OPTIONAL) then
+      write(*,*) 'Error: nprops not correct for Hardening-Soil-MN-Bricks model. required nprops = ', NPROPS_REQUIRED, &
+                 ' (or ', NPROPS_OPTIONAL, ' with the optional props(17) = tangent operator)'
       stop
     end if
 
@@ -109,32 +107,47 @@ subroutine umat(stress,statev,ddsdde,sse,spd,scd,rpl,ddsddt,drplde,drpldt, &
       stop
     end if
 
-    ! The Hardening Soil (MN, Bricks) model has no optional properties.
-    ! Note: props(13) = alpha and props(14) = Hpp are internal constants; they are obtained once
-    ! from the primary parameters using the routine optimize_hs_bricks_internal_constants (see
-    ! README, or use the standalone calibration tool in tools/calibrate_hs_bricks.f90).
-    ! The scalar model time argument is unused by the model; time(1) (step time) is passed.
-
-    if ( props(13) <= 1e-6_rk .and. props(14) <= 1e-6_rk ) then
-      ! should be executed only once at the very beginning of an analysis
-      ! since Incremental driver is serial by nature, this is easily done here
-      ! in Abaqus another approach will be required, e.g.
-      ! 1) using statevs to store the two parameters. Then the material model needs some modification.
-      ! 2) using uexternaldb to interact with abaqus before the first call of the constitutive model
-      
-    ! call optimize_hs_bricks_internal_constants(props, NPROPS_REQUIRED)
-      ! write(*,*) 'Hardening-Soil-MN-Bricks model determined internal constants using optimisation process: ' // &
-      !           'alpha = ', props(13), ', Hpp = ', props(14), '.'
-
-    write(*,*) 'Hardening-Soil-MN-Bricks model internal constants alpha and Hpp are zero ' // & 
-                 'We suggest to use the small executable numgeo-hs-bricks-calibration also ' // &
-         'shipped with this code to calibrate the parameters beforehand and pass ' // &
-                 'them via the props array'
-    stop
+    ! Optional property props(17): tangent operator returned in ddsdde. 1 (default, nprops = 16): elastic
+    ! operator of the stress update; 2: consistent tangent (finite differences of the stress update,
+    ! unsymmetric).
+    tangent = 1_ik
+    if (nprops == NPROPS_OPTIONAL) then
+      tangent = nint(props(NPROPS_OPTIONAL), kind=ik)
+      if (abs(props(NPROPS_OPTIONAL) - real(tangent, kind=rk)) > 1.0e-12_rk .or. &
+          (tangent /= 1_ik .and. tangent /= 2_ik)) then
+        write(*,*) 'Error: props(17) (tangent operator) of the Hardening-Soil-MN-Bricks model must be 1 or 2. ', &
+                   'props(17) = ', props(NPROPS_OPTIONAL)
+        stop
+      end if
     end if
 
+    ! Note: props(12) = Eiref, props(13) = alpha and props(14) = Hpp are internal constants; they are obtained
+    ! once from the primary parameters using the routines optimize_hs_bricks_initial_stiffness and
+    ! optimize_hs_bricks_internal_constants (see README). They are not determined here: this should be executed
+    ! only once at the very beginning of an analysis, and Abaqus calls the UMAT for every integration point. In
+    ! Abaqus another approach would be required, e.g.
+    ! 1) using statevs to store the parameters. Then the material model needs some modification.
+    ! 2) using uexternaldb to interact with abaqus before the first call of the constitutive model
+    ! Use the standalone calibration tool (tools/calibrate_hs_bricks.f90) beforehand instead.
+    ! The scalar model time argument is unused by the model; time(1) (step time) is passed.
+
+    if ( props(12) <= 1e-6_rk .or. (props(13) <= 1e-6_rk .and. props(14) <= 1e-6_rk) ) then
+      write(*,*) 'Error: the internal constants of the Hardening-Soil-MN-Bricks model are not given: Eiref ' // &
+                 '(props(12)) is zero, or alpha (props(13)) and Hpp (props(14)) are both zero. Determine ' // &
+                 'them beforehand with the executable numgeo-hs-bricks-calibration shipped with this code ' // &
+                 'and pass them via the props array.'
+      stop
+    end if
+
+    ! The state of the first increment of the analysis is initialised by the model for kstep = 1 and kinc = 1.
+    request_cutback = .false.
     call hardening_soil_MN_bricks(stress,statev,ddsdde,dstran,time(1),dtime,ntens,nstatev, &
-                                  props,nprops,kstep,kinc)
+                                  props,nprops,kstep,kinc,request_cutback,tangent)
+
+    ! No admissible stress state was found for this strain increment (return mapping and refined substeps
+    ! failed): the model has left stress and state variables unchanged. Abaqus abandons the increment and
+    ! repeats it with a quarter of the time increment.
+    if (request_cutback) pnewdt = 0.25_rk
 
   else
 

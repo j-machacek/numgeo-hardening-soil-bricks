@@ -9,6 +9,10 @@ This tool has exactly **one task**: read a parameter file, run that calibration,
 and `Hpp` back to you. In addition, it writes the accepted-iterate convergence history to
 `hs_internal_constants_convergence.csv` for reproducibility and diagnostic plots.
 
+As numgeo, the tool determines the constants which are given as `0` and keeps given values: `alpha` and
+`Hpp` if both are `0`, and the initial stiffness `Ei` (`props(12)`) if it is `0`
+(see [Determining Ei](#determining-ei)).
+
 It is especially useful when preparing a parameter set for **Abaqus**: the
 [UMAT interface](umat.md) deliberately does *not* calibrate `alpha`/`Hpp` automatically (see that
 page for why), so calibrating them once, beforehand, with this tool is the recommended workflow.
@@ -31,8 +35,19 @@ page for why), so calibrating them once, beforehand, with this tool is the recom
 The tool prompts, interactively, for the path to a parameter file, reads `props(1:16)` from it,
 runs `optimize_hs_bricks_internal_constants`, and prints the resulting `alpha` and `Hpp` to the
 screen. It also writes `hs_internal_constants_convergence.csv` in the current working directory.
-It does **not** modify the input file — copy the printed values into `props(13)`/`props(14)` of your
-real parameter file (or Abaqus material card) by hand.
+Which constants it determines follows from the zeros in the parameter file:
+
+| `Ei` | `alpha`, `Hpp` | The tool determines |
+|---|---|---|
+| given | both `0` | `alpha` and `Hpp` |
+| `0` | both `0` | `Ei`, `alpha` and `Hpp` |
+| `0` | both given | `Ei`, with the given `alpha` and `Hpp` (no convergence file) |
+| given | both given | nothing; it says so and ends |
+
+If only one of `alpha` and `Hpp` is `0`, the tool stops with an error message.
+
+It does **not** modify the input file — copy the printed values into `props(13)`/`props(14)` (and
+`props(12)`, if `Ei` was determined) of your real parameter file (or Abaqus material card) by hand.
 
 The nonlinear system is solved with a globalised Newton method. The two residual equations are
 scaled by their target values, while the unknowns are represented by logarithmic, dimensionless
@@ -82,6 +97,37 @@ python scripts/plot_hs_internal_optimization_history.py \
 
 ---
 
+## Determining Ei
+
+If `Ei` (`props(12)`) is given as `0`, the tool first determines it with
+`optimize_hs_bricks_initial_stiffness`: `Ei` is the value for which a simulated drained triaxial
+compression test at $\sigma_3 = p_{ref}$ reproduces the secant stiffness `E50`. If `alpha` and `Hpp` are
+`0` as well, they are determined for every trial value of `Ei`, so that `E50`, `Eoed` and `K0nc` are
+reproduced together (see [Model parameters](../parameters.md#initial-stiffness-from-e50)); the
+convergence file then contains the determination of `alpha` and `Hpp` for the final `Ei`. Given `alpha`
+and `Hpp` are used as they are. A positive `Ei` is kept.
+
+For the dense Hostun sand of `examples/Calibration/parameters.inp` with `Ei` set to `0` as well the tool prints:
+
+```
+Parameters read successfully.
+Ei = 0: determining Ei (simulated drained triaxial test, alpha and Hpp for every trial value)...
+Running the globalised calibration of alpha and Hpp (virtual oedometer test)...
+
+Calibration complete:
+  Ei    (props(12)) =   6.70662819E+04
+  alpha (props(13)) =   1.42010503E+00
+  Hpp   (props(14)) =   7.53381518E+04
+  convergence history = hs_internal_constants_convergence.csv
+
+Copy these three values into props(12) to props(14) of your Hardening-Soil-MN-Bricks input.
+```
+
+Not every parameter set has such an `Ei`, for example the glacial till of the incremental-driver example
+(`K0nc = 0.8`). The tool then stops with a message; give `Ei` explicitly in that case.
+
+---
+
 ## Source & build
 
 | | |
@@ -100,9 +146,9 @@ from the command prompt, not double-clicked (see the warning above).
 ## Input file format
 
 The expected file uses exactly the format of `parameters.inp` (see
-[Incremental driver](incremental-driver.md#input-files)): a material-name line, `nprops` (must be
-`16`), then one value per line. `alpha`/`Hpp` may be anything — `0` is conventional — since they
-are overwritten by the calibration; `gamma07`/`G0` (parameters 15/16) must still be valid, even
+[Incremental driver](incremental-driver.md#input-files)): a material-name line, `nprops` (`16`, or `17`
+with the optional tangent operator, which is ignored here), then one value per line. `Ei` and `alpha`/`Hpp` are determined if they are given as `0` (`alpha` and `Hpp` together)
+and kept otherwise; `gamma07`/`G0` (parameters 15/16) must still be valid, even
 though they do not influence the calibrated result, because the model's own parameter validation
 runs before the calibration.
 
@@ -110,22 +156,24 @@ runs before the calibration.
 
 ## Example session
 
-Using the parameter file shipped in `examples/Calibration/parameters.inp` (the same glacial-till
-parameters as the [incremental-driver example](../examples.md), with `alpha = Hpp = 0`):
+Using the parameter file shipped in `examples/Calibration/parameters.inp` (dense Hostun sand, the
+parameters of the [Benz comparison](../validation/hs-mn-benz.md), with `alpha = Hpp = 0`):
 
 ```
-Hardening-Soil-MN-Bricks - calibration of alpha and Hpp
-=========================================================
-This tool only calibrates the internal cap constants alpha and Hpp.
+Hardening-Soil-MN-Bricks - calibration of the internal constants Ei, alpha and Hpp
+====================================================================================
+This tool only determines the internal constants which are given as zero:
+Ei, and alpha together with Hpp. Given values are kept.
 
 Enter the path of the parameter file (same format as example/parameters.inp):
 parameters.inp
 
-Parameters read successfully. Running the globalised calibration (virtual oedometer test)...
+Parameters read successfully.
+Running the globalised calibration of alpha and Hpp (virtual oedometer test)...
 
 Calibration complete:
-  alpha (props(13)) =   5.14542433E-01
-  Hpp   (props(14)) =   9.86724062E+03
+  alpha (props(13)) =   1.44736224E+00
+  Hpp   (props(14)) =   7.50673263E+04
   convergence history = hs_internal_constants_convergence.csv
 
 Copy these two values into props(13) and props(14) of your Hardening-Soil-MN-Bricks input.

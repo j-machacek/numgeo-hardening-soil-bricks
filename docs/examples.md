@@ -58,9 +58,9 @@ deviatoric stress <em>q</em> and volumetric strain <em>ε<sub>v</sub></em> again
 
 ## Calibration example
 
-`examples/Calibration/` contains the same glacial-till parameters, but with `alpha = Hpp = 0` in
-`parameters.inp` — i.e. an *uncalibrated* input, ready to be fed straight into the calibration
-tool.
+`examples/Calibration/` contains the parameters of dense Hostun sand (those of the
+[Benz comparison](validation/hs-mn-benz.md)) with `alpha = Hpp = 0` in `parameters.inp` — i.e. an
+*uncalibrated* input, ready to be fed straight into the calibration tool.
 
 !!! danger "Run this from the command prompt"
     As emphasised on the [Calibration tool](components/calibration.md) page: double-clicking
@@ -82,16 +82,16 @@ tool.
 
     ```
     Calibration complete:
-      alpha (props(13)) =   5.14542433E-01
-      Hpp   (props(14)) =   9.86724062E+03
+      alpha (props(13)) =   1.44736224E+00
+      Hpp   (props(14)) =   7.50673263E+04
       convergence history = hs_internal_constants_convergence.csv
     ```
 
     The convergence CSV can be plotted with `scripts/plot_hs_internal_optimization_history.py`;
     see the [Calibration tool](components/calibration.md) page for the columns and command line.
 
-    These values are consistent with the rounded `alpha`/`Hpp` values used in
-    `examples/IncrementalDriver/parameters.inp`.
+    For the glacial till of the incremental-driver example, with `alpha = Hpp = 0`, the tool gives
+    `alpha` = 0.5146 and `Hpp` = 9857; `examples/IncrementalDriver/parameters.inp` contains 0.515 and 9866.
 
 ---
 

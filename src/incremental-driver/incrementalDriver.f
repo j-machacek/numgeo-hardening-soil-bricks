@@ -29,6 +29,8 @@
 ! Jan 2017 exit on inequality  corrected  twice
 ! June 2017 undo changes in stress and state from ZERO call of  umat  (just for jacobian, with zero dstran and zero dtime )
 ! Dec  2017 parser disregards comments beyond #
+! Nov  2026 output format g17.11 -> g18.11: g17.11 overflows for values which round up to the next power of ten
+!           (same column width; J. Machacek, numgeo-hardening-soil-bricks)
 
 !> Main program that_calls_umat ( performs calculation writing  to output.txt).
        PROGRAM that_calls_umat   ! written by  A.Niemunis  2007 - 2017
@@ -256,7 +258,7 @@
 
 
       if(heading(1:1) /= '#') write(2,*) trim(heading)
-       write(2,'(500(g17.11,3h    ))') time+(/dtime,dtime/),
+       write(2,'(500(g18.11,2h   ))') time+(/dtime,dtime/),
      &                                stran, stress, statev
 ![4.2]  loop over keywords(1) unless keyword(1) = *Repetition  it is copied to keyword(2) which is the true type of loading
       kStep = 0  ! kStep = counter over all steps whereas  iStep = counter over steps within a *Repetition
@@ -664,7 +666,7 @@
       where(abs(stress) < 1.0d-99) stress = 0.0d0
       where(abs(statev) < 1.0d-99) statev = 0.0d0
       if(ievery==1) then
-      write(2,'(500(g17.11,3h    ))') time+(/dtime,dtime/),
+      write(2,'(500(g18.11,2h   ))') time+(/dtime,dtime/),
      &                                stran, stress, statev
       endif
       if(keywords(2) =='*PerturbationsS' .or.
