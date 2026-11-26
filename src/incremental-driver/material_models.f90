@@ -24,6 +24,14 @@
 !>* 10.11.2026, J. Machacek - Interface of the synchronised constitutive module: stop if the model requests a cutback (the driver cannot repeat an increment); optional props(17) = tangent operator (1 = elastic operator, default; 2 = consistent tangent)
 !>* 15.11.2026, J. Machacek - Eiref = 0: Eiref determined at the first call (optimize_hs_bricks_initial_stiffness), together with alpha and Hpp if both are zero
 !
+!> References
+!> This file is part of numgeo-hardening-soil-bricks, which is published in [1].
+!
+! [1] Machacek, J., Cocco, L. J., Cudny, M., 2026.
+!     "Numgeo-hardening-soil-bricks: an open Fortran implementation of the Hardening Soil model with Matsuoka-Nakai
+!     failure and BRICK small-strain stiffness."
+!     SoftwareX 36, 103075. https://doi.org/10.1016/j.softx.2026.103075.
+!
 !=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~=~
   
 !

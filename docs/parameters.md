@@ -158,7 +158,10 @@ enhancement of the small-strain extension.
 
 Not every parameter set has such an `Ei`. For the glacial till of the
 [incremental-driver example](examples.md#incremental-driver-example) (`K0nc = 0.8`) no value of `Ei`
-reproduces `E50`; the routine then stops with a message, and `Ei` has to be given.
+reproduces `E50`: the simulated `E50` reaches about a third of the given one at most ($2.9$ instead of
+$8.5\,\text{MPa}$). The search towards larger values ends as soon as the simulated `E50` no longer
+increases with `Ei` while it is still smaller than the given `E50`; the routine then stops with a
+message, and `Ei` has to be given.
 
 | Component | `Ei = 0` | `alpha = Hpp = 0` |
 |---|---|---|

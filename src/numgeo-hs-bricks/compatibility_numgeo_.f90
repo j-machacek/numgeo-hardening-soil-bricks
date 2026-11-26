@@ -32,6 +32,15 @@
 !>### History
 !>* 01.06.2026, J. Machacek - Trimmed for the standalone Hardening Soil release; only the routines required by material_hardening_soil_MN_ are retained, everything solely related to the hypoplasticity models has been removed.
 !>* 10.11.2026, J. Machacek - cartesian_to_principal_stress (Jacobi iteration) added: the closed-form routine loses half of the digits where two principal stresses are equal
+!
+!> References
+!> This file is part of numgeo-hardening-soil-bricks, which is published in [1].
+!
+! [1] Machacek, J., Cocco, L. J., Cudny, M., 2026.
+!     "Numgeo-hardening-soil-bricks: an open Fortran implementation of the Hardening Soil model with Matsuoka-Nakai
+!     failure and BRICK small-strain stiffness."
+!     SoftwareX 36, 103075. https://doi.org/10.1016/j.softx.2026.103075.
+!
 !=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~=~
 module compatibility_numgeo_
   use precision_, only: rk, ik

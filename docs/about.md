@@ -44,6 +44,30 @@ a standalone element-test driver. <br>
 
 ---
 
+## How to cite
+
+The implementation, its incremental driver, calibration tool and UMAT interface are published in:
+
+Machaček, J., Cocco, L. J., Cudny, M. (2026). *Numgeo-hardening-soil-bricks: an open Fortran
+implementation of the Hardening Soil model with Matsuoka-Nakai failure and BRICK small-strain
+stiffness.* SoftwareX, 36, 103075.
+[:octicons-link-external-16: doi:10.1016/j.softx.2026.103075](https://doi.org/10.1016/j.softx.2026.103075){ target="_blank" }
+
+```bibtex
+@article{machacek2026softx,
+  author  = {Macha{\v{c}}ek, Jan and Cocco, Leonardo Jos{\'e} and Cudny, Marcin},
+  title   = {Numgeo-hardening-soil-bricks: an open {Fortran} implementation of the {Hardening Soil} model
+             with {Matsuoka-Nakai} failure and {BRICK} small-strain stiffness},
+  journal = {SoftwareX},
+  volume  = {36},
+  pages   = {103075},
+  year    = {2026},
+  doi     = {10.1016/j.softx.2026.103075}
+}
+```
+
+---
+
 ## License &amp; availability
 
 Copyright © 2026 Jan Machaček, Leonardo José Cocco, Marcin Cudny.

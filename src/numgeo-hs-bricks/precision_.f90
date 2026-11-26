@@ -17,6 +17,15 @@
 !>@todo
 !! Remove rk and ik from all subroutines and replace by the precisions r* and i*
 !>@endtodo
+!
+!> References
+!> This file is part of numgeo-hardening-soil-bricks, which is published in [1].
+!
+! [1] Machacek, J., Cocco, L. J., Cudny, M., 2026.
+!     "Numgeo-hardening-soil-bricks: an open Fortran implementation of the Hardening Soil model with Matsuoka-Nakai
+!     failure and BRICK small-strain stiffness."
+!     SoftwareX 36, 103075. https://doi.org/10.1016/j.softx.2026.103075.
+!
 !=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~=~
 module precision_
   use iso_c_binding, only: c_float, c_double

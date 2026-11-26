@@ -65,6 +65,14 @@
 !>* 10.11.2026, J. Machacek - Accept parameter files with the optional props(17) (tangent operator)
 !>* 15.11.2026, J. Machacek - Constants given as zero are determined, as in numgeo: Eiref = 0 (optimize_hs_bricks_initial_stiffness), alpha = Hpp = 0; given alpha and Hpp are kept instead of being overwritten
 !
+!> References
+!> This file is part of numgeo-hardening-soil-bricks, which is published in [1].
+!
+! [1] Machacek, J., Cocco, L. J., Cudny, M., 2026.
+!     "Numgeo-hardening-soil-bricks: an open Fortran implementation of the Hardening Soil model with Matsuoka-Nakai
+!     failure and BRICK small-strain stiffness."
+!     SoftwareX 36, 103075. https://doi.org/10.1016/j.softx.2026.103075.
+!
 !=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~=~
 program calibrate_hs_bricks
 

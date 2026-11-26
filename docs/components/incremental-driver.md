@@ -75,8 +75,8 @@ its working directory:
         0.8          K0nc
         0.9          Rf
         15.46d3      Eiref
-        0.515        alpha
-        9.866d3      Hpp
+        0.517        alpha
+        9.608d3      Hpp
         3d-4         gamma_07
         60d3         G0
     ```
@@ -179,8 +179,8 @@ small-strain stiffness ratio) and `statev(7)` (`n_bricks`, the number of current
         0.8          K0nc
         0.9          Rf
         15.46d3      Eiref
-        0.515        alpha
-        9.866d3      Hpp
+        0.517        alpha
+        9.608d3      Hpp
         3d-4         gamma_07
         60d3         G0
     ```

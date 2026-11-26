@@ -115,16 +115,17 @@ Ei = 0: determining Ei (simulated drained triaxial test, alpha and Hpp for every
 Running the globalised calibration of alpha and Hpp (virtual oedometer test)...
 
 Calibration complete:
-  Ei    (props(12)) =   6.70662819E+04
+  Ei    (props(12)) =   6.70662820E+04
   alpha (props(13)) =   1.42010503E+00
-  Hpp   (props(14)) =   7.53381518E+04
+  Hpp   (props(14)) =   7.53381513E+04
   convergence history = hs_internal_constants_convergence.csv
 
 Copy these three values into props(12) to props(14) of your Hardening-Soil-MN-Bricks input.
 ```
 
 Not every parameter set has such an `Ei`, for example the glacial till of the incremental-driver example
-(`K0nc = 0.8`). The tool then stops with a message; give `Ei` explicitly in that case.
+(`K0nc = 0.8`). The tool then stops with a message (the simulated `E50` no longer increases with `Ei`);
+give `Ei` explicitly in that case.
 
 ---
 
@@ -173,7 +174,7 @@ Running the globalised calibration of alpha and Hpp (virtual oedometer test)...
 
 Calibration complete:
   alpha (props(13)) =   1.44736224E+00
-  Hpp   (props(14)) =   7.50673263E+04
+  Hpp   (props(14)) =   7.50673271E+04
   convergence history = hs_internal_constants_convergence.csv
 
 Copy these two values into props(13) and props(14) of your Hardening-Soil-MN-Bricks input.

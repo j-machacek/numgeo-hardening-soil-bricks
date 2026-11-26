@@ -98,6 +98,18 @@ here.
     for how the theory's symbols map onto the `props`/`statev` arrays used by the code in this
     repository.
 
+## How to cite
+
+The implementation is published in SoftwareX. If you use this code, please cite:
+
+!!! quote "Reference"
+    Machaček, J., Cocco, L. J., Cudny, M. (2026). *Numgeo-hardening-soil-bricks: an open Fortran
+    implementation of the Hardening Soil model with Matsuoka-Nakai failure and BRICK small-strain
+    stiffness.* SoftwareX, 36, 103075.
+    [:octicons-link-external-16: doi:10.1016/j.softx.2026.103075](https://doi.org/10.1016/j.softx.2026.103075){ target="_blank" }
+
+    BibTeX: see [About &amp; contact](about.md#how-to-cite).
+
 <hr class="hsb-rule">
 
 ## Development

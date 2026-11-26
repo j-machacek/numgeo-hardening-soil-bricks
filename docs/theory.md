@@ -26,7 +26,7 @@ truth, so that this repository's documentation and the numgeo documentation neve
 
 ## Stress integration of this version
 
-The constitutive module of this repository is the one of numgeo of 15 November 2026. Compared with the
+The constitutive module of this repository is the one of numgeo of 18 November 2026. Compared with the
 previous version of this repository (release `2026-08`), the stress update differs in the following points.
 The links on this page lead to the development version of the numgeo documentation, which describes this
 formulation; the numgeo releases up to `2026-09` describe the previous one. The points are derived in the
@@ -41,6 +41,11 @@ integration notes of the theory manual linked above and of the
   $\gamma^p$ of the cone follows the stress there.
 - **Moduli of the shear yield function.** $E_i$ and $E_{ur}$ in $f_s$ are evaluated at the current stress
   instead of the stress at the start of the (sub-)increment; the derivatives contain the corresponding terms.
+- **Derivatives of the cone.** The deviatoric stress $q$ and its second derivatives, which enter the
+  Jacobian of the local iterations, are computed from the deviatoric stress components. Computed from the
+  absolute components, $q^2$ loses its digits by cancellation for a nearly isotropic stress, e.g. near the
+  apex with a cohesion: the relative error is about $10^{-16}\,(\lVert\boldsymbol{\sigma}\rVert/q)^2$, i.e.
+  $10^{-6}$ for $q/\lVert\boldsymbol{\sigma}\rVert = 10^{-5}$ and of order one for $10^{-8}$.
 - **Sub-stepping.** A strain increment larger than $\|\Delta\varepsilon\|_2 = 4\times10^{-5}$ is integrated
   with sub-increments of this size, the part of an increment beyond the failure surface with sub-increments
   of $5\times10^{-6}$. The partition depends continuously on the strain increment. A sub-increment of
@@ -58,6 +63,12 @@ integration notes of the theory manual linked above and of the
 - **Cutback request.** If no admissible stress state is found for a strain increment, the routine leaves
   stress and state variables unchanged and requests a smaller increment (see the
   [UMAT interface](components/umat.md#tangent-operator-and-cutbacks)).
+- **Cap.** The cap is an ellipse in the $p$&ndash;$q$ plane with its centre at the origin,
+  $f_c = q^2/(\chi\alpha)^2 + \langle p\rangle^2 - p_p^2$ with $\langle p\rangle = \max(p, 0)$, as in Benz
+  (2007), PLAXIS and Cudny &amp; Truty (2020); the previous version shifted it by $c\cot\varphi$ like the
+  cone. Its half-axes $p_p$ and $\chi\alpha\,p_p$ do not depend on the cohesion. A tensile mean stress does
+  not contribute to $f_c$: there the stress is bounded by the cone and its apex. The cone, the stiffness
+  factor and the apex keep the shift $c\cot\varphi$.
 
 With these changes the stress is a continuous function of the strain increment, except at the tensile apex
 and where a brick becomes active within a sub-increment (jumps of up to 3 kPa in stress-point tests of

@@ -83,7 +83,7 @@ deviatoric stress <em>q</em> and volumetric strain <em>ε<sub>v</sub></em> again
     ```
     Calibration complete:
       alpha (props(13)) =   1.44736224E+00
-      Hpp   (props(14)) =   7.50673263E+04
+      Hpp   (props(14)) =   7.50673271E+04
       convergence history = hs_internal_constants_convergence.csv
     ```
 
@@ -91,7 +91,8 @@ deviatoric stress <em>q</em> and volumetric strain <em>ε<sub>v</sub></em> again
     see the [Calibration tool](components/calibration.md) page for the columns and command line.
 
     For the glacial till of the incremental-driver example, with `alpha = Hpp = 0`, the tool gives
-    `alpha` = 0.5146 and `Hpp` = 9857; `examples/IncrementalDriver/parameters.inp` contains 0.515 and 9866.
+    `alpha` = 0.5167 and `Hpp` = 9608; `examples/IncrementalDriver/parameters.inp` contains these values
+    rounded (0.517 and 9608).
 
 ---
 

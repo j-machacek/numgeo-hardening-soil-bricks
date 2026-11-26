@@ -33,3 +33,9 @@ Géotechnique, 42(4), 541–576.
 [7] Obrzud, R., Truty, A. (2025).
 *The Hardening Soil Model — A Practical Guidebook.* Report 301125.
 [:octicons-link-external-16: PDF](https://www.zsoil.com/zsoil_manual/Rep-HS-model.pdf){ target="_blank" }
+
+[8] Machaček, J., Cocco, L. J., Cudny, M. (2026).
+*Numgeo-hardening-soil-bricks: an open Fortran implementation of the Hardening Soil model with
+Matsuoka-Nakai failure and BRICK small-strain stiffness.*
+SoftwareX, 36, 103075.
+[:octicons-link-external-16: doi:10.1016/j.softx.2026.103075](https://doi.org/10.1016/j.softx.2026.103075){ target="_blank" }

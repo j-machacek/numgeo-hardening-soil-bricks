@@ -18,6 +18,7 @@
 !> who kindly provided the original Fortran code in UMAT format, which was used as the basis for the implementation in numgeo.
 !> The base subroutines of the BRICK extension (string properties and brick movement)
 !> were kindly provided by M. Cudny and were refactored for the integration in numgeo.
+!> The implementation and its standalone version numgeo-hardening-soil-bricks are published in [8].
 !
 !> For the integration in numgeo, the original code was refactored: 
 !> ... Changed form to modern fortran, naming conventions, translated comments,
@@ -67,6 +68,9 @@
 !>* 10.11.2026, J. Machacek - Continuous stress update: mobilised dilatancy angle continuous at phi_cs; failure surface as second surface of the cone; moduli of fs from the current stress; continuous substep partition, also below the failure surface; return mappings converged on the stress residual as well; first increment initialised from its start stress; consistent tangent: central differences at equal principal stresses
 !>* 14.11.2026, J. Machacek - Eiref = 0: Eiref determined such that a simulated drained triaxial test reproduces E50ref (optimize_hs_bricks_initial_stiffness); the cap counts as violated from the tolerance of its return mapping (no rejected zero strain increment at the corner of failure surface and cap)
 !>* 15.11.2026, J. Machacek - Standalone copy synchronised with numgeo (commit ce913ba)
+!>* 18.11.2026, J. Machacek - Cap centred at the origin of the p-q plane as in [3], [5] and in PLAXIS (was shifted by c cot(phi) as in [1]): yield function and its derivatives, hardening modulus, initial preconsolidation stress, return onto the intersection of failure surface and cap; search for Eiref ended when the simulated E50 no longer increases with Eiref
+!>* 19.11.2026, J. Machacek - Standalone copy synchronised with numgeo (commit 56e7bcf with the search for Eiref of 18.11.2026)
+!>* 20.11.2026, J. Machacek - Reference [8]: SoftwareX paper on this implementation
 !
 !> References
 !
@@ -97,6 +101,11 @@
 !
 ! [7] PLAXIS 2019, Material Models Manual, Chap. 6 (Hardening Soil model), pp. 78-79: dilatancy cut-off,
 !     Eqs. (6.20) and (6.21).
+!
+! [8] Machacek, J., Cocco, L. J., Cudny, M., 2026.
+!     "Numgeo-hardening-soil-bricks: an open Fortran implementation of the Hardening Soil model with Matsuoka-Nakai
+!     failure and BRICK small-strain stiffness."
+!     SoftwareX 36, 103075. https://doi.org/10.1016/j.softx.2026.103075.
 !
 !=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~=~
 module material_hardening_soil_MN_bricks_
@@ -420,6 +429,7 @@ module material_hardening_soil_MN_bricks_
   !>* 04.11.2026, J. Machacek - Dilatancy cut-off (void ratio in statev(1)); at most NSUB_MAX larger substeps
   !>* 10.11.2026, J. Machacek - Plastic corrector with the failure surface as second surface (plastic_corrector); continuous substep partition, substeps below the failure surface as well; first increment initialised from its start stress; flag plastic instead of the integration path
   !>* 14.11.2026, J. Machacek - Return onto the failure surface after a failed return mapping: threshold of the cap as in plastic_corrector
+  !>* 18.11.2026, J. Machacek - Cap centred at the origin: hardening modulus hc with the mean stress instead of its distance to the apex
   !
 
   subroutine integrate_increment(stress,statev,dds_dde,dstrain,time,dtime,ntens,nstatev,props,nprops,istep,iinc, &
@@ -570,8 +580,8 @@ module material_hardening_soil_MN_bricks_
 
        ! Hardening enhancement of the deviatoric and volumetric mechanisms (Eqs. 22-24 in [5])
        H_i = Gm**mat%exp_hi
-       ! (distance to the apex limited by STRESS_MIN as for the stiffness: no vanishing or negative cap hardening)
-       hc = 2.0_rk*mat%Hpp * fac * max(p0+mat%apex, ctrl%STRESS_MIN) * H_i
+       ! (mean stress limited by STRESS_MIN as for the stiffness: no vanishing or negative cap hardening)
+       hc = 2.0_rk*mat%Hpp * fac * max(p0, ctrl%STRESS_MIN) * H_i
 
        ! mobilised dilatancy angle
        sin_psi_mob_trial = get_mob_dilatancy_angle(sin_phi_mob_trial, mat%sin_phi_cs, mat%apex, Mcs, p_trial, q_trial, &
@@ -579,7 +589,7 @@ module material_hardening_soil_MN_bricks_
 
        ! Assessment of yield functions
        fs_trial = cone_yield_function(stress, ntens, mat, q_trial, sin_phi_mob_trial, gammapss0)
-       fc_trial = yield_function_fc(p_trial, q_trial, pp0, chi, mat%alpha, mat%apex)
+       fc_trial = yield_function_fc(p_trial, q_trial, pp0, chi, mat%alpha)
 
        ! Strategy for return to yield strength and stress calculation
 
@@ -681,7 +691,7 @@ module material_hardening_soil_MN_bricks_
          
          ! Hardening enhancement of the deviatoric and volumetric mechanisms (Eqs. 22-24 in [5])
          H_i = Gm**mat%exp_hi
-         hc  = 2.0_rk*mat%Hpp * fac * max(p0+mat%apex, ctrl%STRESS_MIN) * H_i
+         hc  = 2.0_rk*mat%Hpp * fac * max(p0, ctrl%STRESS_MIN) * H_i
       
          ! Determination of invariants and stresses to evaluate the creep function
          call roscoe_pq_voigt(ntens,stress,p_trial,q_trial)
@@ -705,7 +715,7 @@ module material_hardening_soil_MN_bricks_
          
          ! Assessment of flow functions
          fs_trial = cone_yield_function(stress, ntens, mat, q_trial, sin_phi_mob_trial, gammapss0)
-         fc_trial = yield_function_fc(p_trial, q_trial, pp0, chi, mat%alpha, mat%apex)
+         fc_trial = yield_function_fc(p_trial, q_trial, pp0, chi, mat%alpha)
       
          ! Strategy for return to yield strength and stress calculation
       
@@ -757,8 +767,8 @@ module material_hardening_soil_MN_bricks_
            pp = pp0
            call roscoe_pq_voigt(ntens,stress,p,q)
            converged = .true.
-           if (yield_function_fc(p, q, pp0, chi, mat%alpha, mat%apex) >= &
-               max(ctrl%TOL, ctrl%TOL_YIELD*max((pp0 + mat%apex)**2, ctrl%STRESS_MIN**2))) then
+           if (yield_function_fc(p, q, pp0, chi, mat%alpha) >= &
+               max(ctrl%TOL, ctrl%TOL_YIELD*max(pp0**2, ctrl%STRESS_MIN**2))) then
              call return_mapping_mn_cap_corner(stress_trial, ntens, dds_dde, chi, mat, pp0, hc, stress, pp, converged)
            end if
            if (converged) converged = stress_state_admissible(stress, ntens, chi, mat)
@@ -1022,6 +1032,7 @@ module material_hardening_soil_MN_bricks_
   !
   !>### History
   !>* 10.11.2026, J. Machacek - Initial version
+  !>* 18.11.2026, J. Machacek - Cap centred at the origin: pp0 without the shift by apex
   !
   subroutine initial_hardening(stress, ntens, mat, gammapss0, pp0)
     use compatibility_numgeo_, only: roscoe_pq_voigt, invariants_J2_J3
@@ -1052,7 +1063,7 @@ module material_hardening_soil_MN_bricks_
     sin_phi_mob = min(sin_phi_mob, mat%sin_phi)
 
     gammapss0 = gammapss_on_cone(q, Ei, Eur, mat, sin_phi_mob)
-    if (pp0 <= 0.0_rk) pp0 = dsqrt( q**2/(chi*mat%alpha)**2 + (p+mat%apex)**2 ) - mat%apex
+    if (pp0 <= 0.0_rk) pp0 = dsqrt( q**2/(chi*mat%alpha)**2 + max(p, 0.0_rk)**2 )
 
   end subroutine initial_hardening
 
@@ -1223,6 +1234,7 @@ module material_hardening_soil_MN_bricks_
   !>* 01.06.2026, J. Machacek - Use yield_function_fc; df_dg_cap interface (apex); dead code removed
   !>* 03.11.2026, J. Machacek - Optional result converged: convergence of the Newton iteration
   !>* 10.11.2026, J. Machacek - Converged on yield function and stress residual; inverse applied from the left; unused arguments Eur, Ei removed
+  !>* 18.11.2026, J. Machacek - Cap centred at the origin (interfaces of yield_function_fc and df_dg_cap, tolerance relative to pp0**2)
   ! 
   subroutine return_mapping_cap_surface(stress_trial, ntens, fc_trial, mat, dds_dde, pp0, pp, &
                                         p_trial, q_trial, stress, p, q, chi, Mcs, fc, hc, converged)
@@ -1272,12 +1284,12 @@ module material_hardening_soil_MN_bricks_
     call get_eye(ntens,Eye)
   
     ! Determine starting point
-    TOL_fc = ctrl%TOL_YIELD * max((pp0 + mat%apex)**2, ctrl%STRESS_MIN**2)
+    TOL_fc = ctrl%TOL_YIELD * max(pp0**2, ctrl%STRESS_MIN**2)
     TOL_res = ctrl%TOL_RESIDUAL * max(maxval(abs(stress_trial)), ctrl%STRESS_MIN)
     sigma = stress_trial
     pp = pp0
   
-    call df_dg_cap(sigma, ntens, w, w2, u, zetac, chi, mat%alpha, pp, mat%apex)
+    call df_dg_cap(sigma, ntens, w, w2, u, zetac, chi, mat%alpha, pp)
 
     ddsdde_w = matmul(dds_dde, w)
 
@@ -1290,14 +1302,14 @@ module material_hardening_soil_MN_bricks_
     call roscoe_pq_voigt(ntens,stress,p,q)
 
     ! Evaluate cap yield function
-    fc = yield_function_fc(p, q, pp, chi, mat%alpha, mat%apex)
+    fc = yield_function_fc(p, q, pp, chi, mat%alpha)
   
     ! Newton-Raphson iteration loop: converged on the yield function and on the stress residual of the
     ! backward-Euler return
     do
   
       sigma = stress
-      call df_dg_cap(sigma, ntens, w, w2, u, zetac, chi, mat%alpha, pp, mat%apex)
+      call df_dg_cap(sigma, ntens, w, w2, u, zetac, chi, mat%alpha, pp)
       
       ddsdde_w = matmul(dds_dde, w)
     
@@ -1328,7 +1340,7 @@ module material_hardening_soil_MN_bricks_
       pp = pp0 + dpp
   
       ! Evaluate cap yield function
-      fc = yield_function_fc(p, q, pp, chi, mat%alpha, mat%apex)
+      fc = yield_function_fc(p, q, pp, chi, mat%alpha)
   
       iiter = iiter + 1
   
@@ -1336,7 +1348,7 @@ module material_hardening_soil_MN_bricks_
   
     ! yield condition fulfilled within ctrl%MAXITER iterations, up to round-off or reduced by ctrl%TOL_REDUCTION
     ! with respect to the trial state (false for NaN)
-    if (present(converged)) converged = dabs(fc) <= max(TOL_fc, ctrl%TOL_ROUNDOFF*(pp + mat%apex)**2, &
+    if (present(converged)) converged = dabs(fc) <= max(TOL_fc, ctrl%TOL_ROUNDOFF*pp**2, &
                                                         ctrl%TOL_REDUCTION*dabs(fc_trial))
   
   end subroutine return_mapping_cap_surface
@@ -1359,6 +1371,7 @@ module material_hardening_soil_MN_bricks_
   !>* 03.11.2026, J. Machacek - Optional result converged: convergence of the Newton iteration
   !>* 04.11.2026, J. Machacek - Dilatancy cut-off in the mobilised dilatancy angle
   !>* 10.11.2026, J. Machacek - Moduli of fs from the current stress, derivatives completed (cone_derivatives); inverse applied from the left; converged on yield functions and stress residual; optional lower bound of sigma3 (calibration)
+  !>* 18.11.2026, J. Machacek - Cap centred at the origin (interfaces of yield_function_fc and df_dg_cap, tolerance relative to pp0**2)
   ! 
   subroutine return_mapping_mixed_surface(stress_trial, ntens, fs_trial, mat, sin_phi_mob, sin_psi_mob, &
                     dds_dde, gammapss0, gammapss, stress, p, q, chi, sin_phi_cs, Mcs, fs, fc_trial, &
@@ -1425,7 +1438,7 @@ module material_hardening_soil_MN_bricks_
     call get_eye(ntens,Eye)
   
     ! Determine starting point
-    TOL_fc = ctrl%TOL_YIELD * max((pp0 + mat%apex)**2, ctrl%STRESS_MIN**2)
+    TOL_fc = ctrl%TOL_YIELD * max(pp0**2, ctrl%STRESS_MIN**2)
     TOL_res = ctrl%TOL_RESIDUAL * max(maxval(abs(stress_trial)), ctrl%STRESS_MIN)
     hgam = H_GAMMA * H_i
     sigma = stress_trial
@@ -1438,7 +1451,7 @@ module material_hardening_soil_MN_bricks_
   
     pp = pp0
   
-    call df_dg_cap(sigma, ntens, w, w2, u, zetac, chi, mat%alpha, pp, mat%apex)
+    call df_dg_cap(sigma, ntens, w, w2, u, zetac, chi, mat%alpha, pp)
   
   
     ! Compute coupling matrix components
@@ -1471,7 +1484,7 @@ module material_hardening_soil_MN_bricks_
     call cone_moduli(stress, ntens, mat, Ei, Eur, stress_min, sigma3, dsigma3)
     fs = yield_function_fs(q, Ei, Eur, mat%Rf, mat%sin_phi, sin_phi_mob, gammapss)
   
-    fc = yield_function_fc(p, q, pp, chi, mat%alpha, mat%apex)
+    fc = yield_function_fc(p, q, pp, chi, mat%alpha)
   
     ! Newton-Raphson iteration loop: converged on the yield functions and on the stress residual of the
     ! backward-Euler return
@@ -1480,7 +1493,7 @@ module material_hardening_soil_MN_bricks_
       sigma = stress
       call cone_derivatives(sigma, ntens, mat, chi, Mcs, sin_psi_mob, gammapss, Ei, Eur, sigma3, dsigma3, m, m2, n, &
                             zeta)
-      call df_dg_cap(sigma, ntens, w, w2, u, zetac, chi, mat%alpha, pp, mat%apex)
+      call df_dg_cap(sigma, ntens, w, w2, u, zetac, chi, mat%alpha, pp)
       
       ddsdde_m = matmul(dds_dde, m)
       ddsdde_w = matmul(dds_dde, w)
@@ -1534,7 +1547,7 @@ module material_hardening_soil_MN_bricks_
       call cone_moduli(stress, ntens, mat, Ei, Eur, stress_min, sigma3, dsigma3)
       fs = yield_function_fs(q, Ei, Eur, mat%Rf, mat%sin_phi, sin_phi_mob, gammapss)
   
-      fc = yield_function_fc(p, q, pp, chi, mat%alpha, mat%apex)
+      fc = yield_function_fc(p, q, pp, chi, mat%alpha)
   
       iiter = iiter + 1
   
@@ -1544,7 +1557,7 @@ module material_hardening_soil_MN_bricks_
     ! with respect to the trial state (false for NaN)
     if (present(converged)) converged = dabs(fs) <= max(TOL_fs, ctrl%TOL_ROUNDOFF*1.5_rk*q/Ei, &
                                                         ctrl%TOL_REDUCTION*dabs(fs_trial)) .and. &
-                                        dabs(fc) <= max(TOL_fc, ctrl%TOL_ROUNDOFF*(pp + mat%apex)**2, &
+                                        dabs(fc) <= max(TOL_fc, ctrl%TOL_ROUNDOFF*pp**2, &
                                                         ctrl%TOL_REDUCTION*dabs(fc_trial))
   
   end subroutine return_mapping_mixed_surface
@@ -1629,6 +1642,7 @@ module material_hardening_soil_MN_bricks_
   !>### History
   !>* 10.11.2026, J. Machacek - Initial version
   !>* 14.11.2026, J. Machacek - Cap violated from the tolerance of its return mapping (relative to (pp0 + apex)**2); tolerance ctrl%TOL of the failure criterion after the cap return
+  !>* 18.11.2026, J. Machacek - Cap centred at the origin (interface of yield_function_fc, tolerance relative to pp0**2)
   !
   subroutine plastic_corrector(stress_trial, ntens, mat, hc, H_i, dds_dde, chi, Mcs, gammapss0, pp0, p_trial, q_trial, &
                                sin_phi_mob_trial, sin_psi_mob_trial, fs_trial, fc_trial, stress, gammapss, pp, p, q, &
@@ -1679,8 +1693,8 @@ module material_hardening_soil_MN_bricks_
     beyond = sin_phi_mob_trial > mat%sin_phi
 
     ! value of the cap yield function from which the cap counts as violated: the tolerance of its return
-    ! mapping (relative to (pp0 + apex)**2), so that a state returned onto the cap is not active again
-    tol_fc = max(ctrl%TOL, ctrl%TOL_YIELD*max((pp0 + mat%apex)**2, ctrl%STRESS_MIN**2))
+    ! mapping (relative to pp0**2), so that a state returned onto the cap is not active again
+    tol_fc = max(ctrl%TOL, ctrl%TOL_YIELD*max(pp0**2, ctrl%STRESS_MIN**2))
 
     if (fs_trial >= ctrl%TOL .or. beyond) then
 
@@ -1715,7 +1729,7 @@ module material_hardening_soil_MN_bricks_
 
       end if
 
-      if (converged) cap_active = yield_function_fc(p, q, pp0, chi, mat%alpha, mat%apex) >= tol_fc
+      if (converged) cap_active = yield_function_fc(p, q, pp0, chi, mat%alpha) >= tol_fc
 
     else if (fc_trial >= tol_fc) then
 
@@ -2042,23 +2056,26 @@ module material_hardening_soil_MN_bricks_
   !> author: Jan Machacek, jan-machacek@outlook.com
   !> date: 01.06.2026
   !
-  !> Cap yield function of the Hardening Soil model (Matsuoka-Nakai).
-  !> Companion to yield_function_fs: fc = (q/(chi*alpha))^2 + (p+apex)^2 - (pp+apex)^2
+  !> Cap yield function of the Hardening Soil model (Matsuoka-Nakai): an ellipse in the p-q plane with its centre
+  !> in the origin and the half-axes pp and chi*alpha*pp (Eq. (7.58) in [3]),
+  !>   fc = (q/(chi*alpha))^2 + <p>^2 - pp^2   with <p> = max(p, 0).
+  !> The cap closes the elastic domain towards compression. A tensile mean stress does not contribute: on the
+  !> tensile side of the isotropic axis the stress is bounded by the cone and its apex, not by the cap.
   !
   !>### History
   !>* 01.06.2026, J. Machacek - Initial version (extracted from repeated inline expression)
+  !>* 18.11.2026, J. Machacek - Cap centred at the origin instead of shifted by apex = c cot(phi); no contribution of a tensile mean stress
   !
-  pure function yield_function_fc(p, q, pp, chi, alpha, apex) result(fc)
+  pure function yield_function_fc(p, q, pp, chi, alpha) result(fc)
     implicit none
     real(rk), intent(in) :: p
     real(rk), intent(in) :: q
     real(rk), intent(in) :: pp
     real(rk), intent(in) :: chi
     real(rk), intent(in) :: alpha
-    real(rk), intent(in) :: apex
     real(rk) :: fc
 
-    fc = (q / (chi*alpha))**2 + (p + apex)**2 - (pp + apex)**2
+    fc = (q / (chi*alpha))**2 + max(p, 0.0_rk)**2 - pp**2
 
   end function yield_function_fc
 
@@ -2208,15 +2225,20 @@ module material_hardening_soil_MN_bricks_
   !> Return of a trial stress onto the intersection of the Matsuoka-Nakai failure surface q = Mcs (p + apex)
   !> (flow rule as in return_mapping_mn_failure_surface, multiplier dlf) and the cap fc = 0 (associated flow,
   !> multiplier dlc, hardening pp = pp0 + hc*dlc). Both flow directions are radial in the deviatoric plane,
-  !> so that chi is constant and the return reduces to the p-q plane (backward Euler):
-  !>   (p + apex)(1 + 2 K dlc) = p_trial + apex + K Mpsi dlf,   q (1 + 6 G dlc/(chi alpha)^2) = q_trial - 3 G dlf.
-  !> On the intersection p + apex = (pp + apex)/c1 with c1 = sqrt(1 + (Mc/alpha)^2), which leads to a
-  !> quadratic equation for dlc. valid is false if a plastic multiplier is negative (the intersection is
-  !> then not the solution) or the result is not finite.
+  !> so that chi is constant and the return reduces to the p-q plane (backward Euler, <p> = max(p, 0)):
+  !>   p + 2 K dlc <p> = p_trial + K Mpsi dlf,   q (1 + 6 G dlc/(chi alpha)^2) = q_trial - 3 G dlf.
+  !> With q = Mcs (p + apex), dlf is eliminated and p follows for a given dlc (corner_state). dlc is the root of
+  !> the cap yield function at this state, fc(dlc) = (Mc/alpha)^2 (p + apex)^2 + <p>^2 - (pp0 + hc dlc)^2, which
+  !> decreases monotonically: it is positive at dlc = 0 if the cap is violated on the failure surface, and not
+  !> positive at dlc = (sqrt(fc(0) + pp0^2) - pp0)/hc. The root is found with a Newton iteration inside this
+  !> bracket (bisection if a Newton step leaves it). valid is false if the cap is not violated on the failure
+  !> surface or dlf is negative (the intersection is then not the solution), if the iteration does not converge
+  !> or if the result is not finite.
   !
   !>### History
   !>* 03.11.2026, J. Machacek - Initial version
   !>* 09.11.2026, J. Machacek - Zero dilatancy with the dilatancy cut-off (e >= e_max)
+  !>* 18.11.2026, J. Machacek - Cap centred at the origin: scalar equation for dlc instead of the quadratic equation of the shifted cap
   !
   subroutine return_mapping_mn_cap_corner(stress_trial, ntens, dds_dde, chi, mat, pp0, hc, stress, pp, valid)
     use compatibility_numgeo_, only: roscoe_pq_voigt
@@ -2233,8 +2255,13 @@ module material_hardening_soil_MN_bricks_
     real(rk), intent(out) :: pp
     logical, intent(out) :: valid
 
+    integer, parameter :: MAXITER_CORNER = 100
+
+    type(controls_ty_) :: ctrl
     real(rk) :: p_trial, q_trial, p, q, G, K, Mcs, Mpsi
-    real(rk) :: c1, beta, kappa, P0, A0, A1, A2, dlc, dlf
+    real(rk) :: c2, beta, kappa, N0, dlc, dlc_lo, dlc_hi, dlc_new, fc, dfc, tol, dlf
+    integer :: iiter
+    logical :: converged
 
     stress = stress_trial
     pp = pp0
@@ -2242,6 +2269,7 @@ module material_hardening_soil_MN_bricks_
 
     call roscoe_pq_voigt(ntens, stress_trial, p_trial, q_trial)
     if (q_trial <= 0.0_rk) return
+    if (.not. (hc > 0.0_rk)) return
 
     ! shear and bulk modulus of the isotropic elastic operator
     G = dds_dde(4,4)
@@ -2255,31 +2283,51 @@ module material_hardening_soil_MN_bricks_
       Mpsi = 6.0_rk*mat%sin_psi/(3.0_rk - mat%sin_psi)
     end if
 
-    c1    = sqrt(1.0_rk + (mat%Mc/mat%alpha)**2)
+    c2    = (mat%Mc/mat%alpha)**2
     beta  = 6.0_rk*G/(chi*mat%alpha)**2
     kappa = K*Mpsi*Mcs/(3.0_rk*G)
-    P0    = pp0 + mat%apex
+    N0    = p_trial + K*Mpsi*q_trial/(3.0_rk*G)
 
-    ! A2 dlc^2 + A1 dlc - A0 = 0
-    A0 = c1*(p_trial + mat%apex) + c1*K*Mpsi*q_trial/(3.0_rk*G) - kappa*P0 - P0
-    A1 = kappa*(P0*beta + hc) + hc + 2.0_rk*K*P0
-    A2 = (kappa*beta + 2.0_rk*K)*hc
+    ! state on the failure surface without cap flow: the cap has to be violated there
+    dlc = 0.0_rk
+    call corner_state(dlc, p, fc, dfc)
+    if (.not. (fc > 0.0_rk)) return
 
-    if (A0 <= 0.0_rk) return
+    ! bracket of the root: p does not increase with dlc, so that fc(dlc) <= fc(0) + pp0**2 - (pp0 + hc*dlc)**2
+    dlc_lo = 0.0_rk
+    dlc_hi = (sqrt(fc + pp0**2) - pp0)/hc
+    tol = ctrl%TOL_YIELD*max(pp0**2, ctrl%STRESS_MIN**2)
 
-    if (A2 > 0.0_rk) then
-      dlc = 2.0_rk*A0/(A1 + sqrt(A1*A1 + 4.0_rk*A2*A0))
-    else if (A1 > 0.0_rk) then
-      dlc = A0/A1
-    else
-      return
-    end if
+    converged = .false.
+    do iiter = 1, MAXITER_CORNER
+      ! Newton step; bisection if it leaves the bracket
+      dlc_new = dlc_hi
+      if (dfc < 0.0_rk) dlc_new = dlc - fc/dfc
+      if (.not. (dlc_new > dlc_lo .and. dlc_new < dlc_hi)) dlc_new = 0.5_rk*(dlc_lo + dlc_hi)
+      if (dlc_new == dlc_lo .or. dlc_new == dlc_hi) then
+        ! bracket at the resolution of the numbers
+        converged = .true.
+        exit
+      end if
+      dlc = dlc_new
+      call corner_state(dlc, p, fc, dfc)
+      if (.not. ieee_is_finite(fc)) return
+      if (abs(fc) <= tol) then
+        converged = .true.
+        exit
+      end if
+      if (fc > 0.0_rk) then
+        dlc_lo = dlc
+      else
+        dlc_hi = dlc
+      end if
+    end do
+    if (.not. converged) return
 
-    dlf = (q_trial - Mcs/c1*(P0 + hc*dlc)*(1.0_rk + beta*dlc))/(3.0_rk*G)
+    dlf = (q_trial - Mcs*(p + mat%apex)*(1.0_rk + beta*dlc))/(3.0_rk*G)
     if (dlf < 0.0_rk) return
 
     pp = pp0 + hc*dlc
-    p  = (pp + mat%apex)/c1 - mat%apex
     q  = Mcs*(p + mat%apex)
 
     if (.not. (ieee_is_finite(p) .and. ieee_is_finite(q)) .or. p + mat%apex <= 0.0_rk) then
@@ -2293,6 +2341,32 @@ module material_hardening_soil_MN_bricks_
     stress(1:3) = stress(1:3) - p
 
     valid = .true.
+
+  contains
+
+    ! mean stress p on the failure surface for the cap multiplier x, cap yield function there and its derivative
+    subroutine corner_state(x, p_x, fc_x, dfc_x)
+      real(rk), intent(in) :: x
+      real(rk), intent(out) :: p_x, fc_x, dfc_x
+      real(rk) :: N, dN, D, dD, dp, pp_x
+
+      N  = N0 - kappa*mat%apex*(1.0_rk + beta*x)
+      dN = -kappa*mat%apex*beta
+      D  = 1.0_rk + kappa*(1.0_rk + beta*x)
+      dD = kappa*beta
+      ! volumetric cap flow in compression only
+      if (N > 0.0_rk) then
+        D  = D + 2.0_rk*K*x
+        dD = dD + 2.0_rk*K
+      end if
+      p_x = N/D
+      dp  = (dN - p_x*dD)/D
+      pp_x = pp0 + hc*x
+
+      fc_x  = c2*(p_x + mat%apex)**2 + max(p_x, 0.0_rk)**2 - pp_x**2
+      dfc_x = 2.0_rk*(c2*(p_x + mat%apex) + max(p_x, 0.0_rk))*dp - 2.0_rk*pp_x*hc
+
+    end subroutine corner_state
 
   end subroutine return_mapping_mn_cap_corner
   
@@ -3283,8 +3357,9 @@ module material_hardening_soil_MN_bricks_
   !>* 01.06.2026, J. Machacek - Interface: pass precomputed apex instead of (c, phi) - removes two dtan per call
   !                           - rename local scalar D -> coef3
   !>* 20.07.2026, J. Machacek - Correct cap derivatives for engineering-shear Voigt coordinates
+  !>* 18.11.2026, J. Machacek - Cap centred at the origin: derivatives without apex; no contribution of a tensile mean stress
   ! 
-  subroutine df_dg_cap(stress, ntens, w, w2, u, zetac, chi, alpha, pp, apex)
+  subroutine df_dg_cap(stress, ntens, w, w2, u, zetac, chi, alpha, pp)
     implicit none
   
     integer(ik), intent(in) :: ntens
@@ -3292,13 +3367,12 @@ module material_hardening_soil_MN_bricks_
     real(rk), intent(in) :: chi
     real(rk), intent(in) :: alpha
     real(rk), intent(in) :: pp
-    real(rk), intent(in) :: apex
     real(rk), intent(out) :: w(ntens)
     real(rk), intent(out) :: w2(ntens,ntens)
     real(rk), intent(out) :: u(ntens)
     real(rk), intent(out) :: zetac
     
-    real(rk) :: A, B, coef3, H2, inv
+    real(rk) :: A, B, coef3, H2, inv, trace
 
     ! initialise
     w = 0.0_rk ; w2 = 0.0_rk ; u = 0.0_rk ; zetac = 0.0_rk
@@ -3317,9 +3391,16 @@ module material_hardening_soil_MN_bricks_
     
     inv = 1.0_rk / H2                           ! 1/(chi^2 * alpha^2)
     coef3 = 3.0_rk * inv                        ! 3/(chi^2 * alpha^2)
-    B = (2.0_rk/9.0_rk) * (9.0_rk + H2) * inv   ! 2/9*(9+chi^2*alpha^2)/(chi^2*alpha^2)
+    ! q**2/(chi*alpha)**2 gives 2/(chi^2 * alpha^2), <p>**2 with the mean stress p = -trace/3 gives 2/9 in
+    ! compression (together 2/9*(9+chi^2*alpha^2)/(chi^2*alpha^2)) and nothing for a tensile mean stress
+    trace = sum(stress(1:3))
+    if (trace < 0.0_rk) then
+      B = (2.0_rk/9.0_rk) * (9.0_rk + H2) * inv
+    else
+      B = 2.0_rk * inv
+    end if
     
-    A = B * sum(stress(1:3)) - (2.0_rk/3.0_rk) * apex
+    A = B * trace
     
     !
     ! First derivatives
@@ -3337,7 +3418,7 @@ module material_hardening_soil_MN_bricks_
     u = w
     
     ! Derivative w.r.t. state variable
-    zetac = -2.0_rk * (pp + apex)
+    zetac = -2.0_rk * pp
 
     !
     ! Second derivatives (Hessian)
@@ -3618,11 +3699,13 @@ module material_hardening_soil_MN_bricks_
   !> factor of 1.25, starting from the value of the hyperbola without cap, 2 E50ref/(2 - Rf), and then found with
   !> the Illinois variant of the regula falsi (relative difference of E50 to E50ref below 1e-6). Trial values for
   !> which the test cannot be evaluated (e.g. alpha and Hpp cannot be determined) are skipped as long as no end of
-  !> the bracket is known. The analysis stops with a message if no bracket is found or if a trial value inside the
-  !> bracket cannot be evaluated.
+  !> the bracket is known. The search towards larger values ends when the simulated E50 no longer increases with
+  !> Eiref while it is still smaller than E50ref. The analysis stops with a message if no bracket is found or if
+  !> a trial value inside the bracket cannot be evaluated.
   !
   !>### History
   !>* 14.11.2026, J. Machacek - Initial version
+  !>* 18.11.2026, J. Machacek - Search towards larger values ended when the simulated E50 no longer increases with Eiref
   !
   subroutine optimize_hs_bricks_initial_stiffness(props, nprops, calibrate_cap)
     implicit none
@@ -3638,7 +3721,7 @@ module material_hardening_soil_MN_bricks_
 
     real(rk) :: props_trial(nprops), props_found(nprops)
     real(rk) :: E50ref, Rf, x, r, xa, ra, xb, rb, E50
-    logical :: valid, have_a, have_b, converged
+    logical :: valid, have_a, have_b, converged, saturated
     integer :: i, side
 
     E50ref = props(1)
@@ -3660,12 +3743,21 @@ module material_hardening_soil_MN_bricks_
     E50 = 0.0_rk
     have_a = .false.
     have_b = .false.
+    saturated = .false.
     do i = 1, MAX_BRACKET
       call triaxial_E50_residual(props, nprops, calibrate_cap, x, props_trial, E50, r, valid)
       if (.not. valid) then
         if (have_a .or. have_b) exit
         x = x + LOG_STEP
       else if (r < 0.0_rk) then
+        ! search towards larger values: the simulated E50 no longer increases with Eiref, so that no larger
+        ! value reproduces E50ref
+        if (have_a .and. .not. have_b) then
+          if (r <= ra) then
+            saturated = .true.
+            exit
+          end if
+        end if
         xa = x ; ra = r ; have_a = .true.
         if (have_b) exit
         x = x + LOG_STEP
@@ -3682,6 +3774,7 @@ module material_hardening_soil_MN_bricks_
       write(*,'(a,es16.8)') '  last trial value of Eiref      = ', exp(x)
       if (valid) then
         write(*,'(a,es16.8)') '  simulated E50 for this value   = ', E50
+        if (saturated) write(*,'(a)') '  The simulated E50 does not increase with Eiref beyond this value.'
       else
         write(*,'(a)') '  the triaxial test could not be simulated for this value'
       end if
@@ -4433,6 +4526,7 @@ module material_hardening_soil_MN_bricks_
   !>* 01.07.2026, J. Machacek - HS-Brick extension: H_i = 1, i.e. the base HS oedometer response
   !>* 03.11.2026, J. Machacek - Eoed and K0 interpolated linearly to sigma_v = pref; NaN for non-finite stresses
   !>* 10.11.2026, J. Machacek - Moduli of fs from the current stress (interface of return_mapping_mixed_surface)
+  !>* 18.11.2026, J. Machacek - Cap centred at the origin: hardening modulus hc with the mean stress
   !
   subroutine objective_function(mat0,X,FVEC,STRESS_MIN)
     use, intrinsic :: ieee_arithmetic, only: ieee_is_finite, ieee_value, ieee_quiet_nan
@@ -4522,7 +4616,7 @@ module material_hardening_soil_MN_bricks_
     Mcs = chi * mat%Mc
     
     stress_minE = max(-sigma3,STRESS_MIN)
-    hc = 2.0_rk*mat%Hpp * stiffness_factor(stress_minE, mat) * (p_trial + mat%apex)
+    hc = 2.0_rk*mat%Hpp * stiffness_factor(stress_minE, mat) * p_trial
     
     ! Critical state friction angle
     
@@ -4534,7 +4628,7 @@ module material_hardening_soil_MN_bricks_
     fs_trial = cone_yield_function(stress, 4, mat, q_trial, sin_phi_mob_trial, gammapss0, STRESS_MIN)
     
     ! Cap yield function
-    fc_trial = yield_function_fc(p_trial, q_trial, pp0, chi, mat%alpha, mat%apex)
+    fc_trial = yield_function_fc(p_trial, q_trial, pp0, chi, mat%alpha)
     
     ! Main loading loop (oedometer simulation)
     ! The secants of an increment belong to its mean vertical stress. Eoed and K0 at sigma_v = pref are
@@ -4608,7 +4702,7 @@ module material_hardening_soil_MN_bricks_
       call lode_shape_factor(J2, J3, mat%sin_phi, chi)
       
       Mcs = chi * mat%Mc
-      hc = 2.0_rk*mat%Hpp * stiffness_factor(stress_minE, mat) * (p_trial + mat%apex)
+      hc = 2.0_rk*mat%Hpp * stiffness_factor(stress_minE, mat) * p_trial
       
       ! Mobilized friction angle and dilatancy angle
       sin_phi_mob_trial = mob_sin_phi(p_trial, q_trial, chi, mat%apex)
@@ -4618,7 +4712,7 @@ module material_hardening_soil_MN_bricks_
       fs_trial = cone_yield_function(stress, 4, mat, q_trial, sin_phi_mob_trial, gammapss0, STRESS_MIN)
       
       ! Cap yield function
-      fc_trial = yield_function_fc(p_trial, q_trial, pp0, chi, mat%alpha, mat%apex)
+      fc_trial = yield_function_fc(p_trial, q_trial, pp0, chi, mat%alpha)
       
     end do
     
