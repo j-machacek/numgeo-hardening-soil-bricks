@@ -11,7 +11,7 @@ A standalone Fortran implementation of the **Hardening Soil (Matsuoka-Nakai, Bri
 constitutive model — the Hardening Soil model with a Matsuoka–Nakai failure surface and the
 **BRICK small-strain stiffness extension** of Cudny &amp; Truty (2020). Extracted from
 <a href="https://www.numgeo.de/" target="_blank">numgeo</a> and packaged for element testing,
-calibration and Abaqus/UMAT use.
+calibration and use as a UMAT in Abaqus and CalculiX.
 </p>
 
 <div class="hsb-cta" markdown>
@@ -52,12 +52,13 @@ where automatic calibration inside the material routine is not available. <br>
 </div>
 
 <div class="hsb-card" markdown>
-### :material-cube-outline: UMAT (Abaqus) interface
-<span class="hsb-badge">Abaqus</span><br>
-A minimal, self-contained **UMAT** library — just four Fortran files — that plugs the model
-straight into an Abaqus user-material build, with no dependency on the driver or example
+### :material-cube-outline: UMAT interface
+<span class="hsb-badge">Abaqus</span><span class="hsb-badge">CalculiX</span><br>
+A minimal, self-contained **UMAT** library that plugs the model straight into an Abaqus
+user-material build or into the free solver CalculiX, with no dependency on the driver or example
 infrastructure. <br>
-[:octicons-arrow-right-16: Details](components/umat.md)
+[:octicons-arrow-right-16: Abaqus](components/umat.md) ·
+[:octicons-arrow-right-16: CalculiX](components/calculix.md)
 </div>
 
 </div>
@@ -69,8 +70,9 @@ infrastructure. <br>
 All three tools link the same two files: the constitutive module itself and a small
 compatibility layer that supplies the stress-invariant and matrix helper routines it needs.
 Nothing in the constitutive model differs between the three — only the surrounding driver code
-that calls it does, which is why the [UMAT (Abaqus) vs. numgeo](validation/umat-vs-numgeo.md)
-validation shows the same physics coming out of Abaqus as out of numgeo directly.
+that calls it does, which is why the [UMAT (Abaqus) vs. numgeo](validation/umat-vs-numgeo.md) and
+[UMAT (CalculiX) vs. numgeo](validation/calculix-vs-numgeo.md) validations show the same physics
+coming out of Abaqus and CalculiX as out of numgeo directly.
 
 ```mermaid
 flowchart LR
@@ -79,9 +81,11 @@ flowchart LR
     A --> D["incrementalDriver.f<br/>+ material_models.f90"]
     A --> E["calibrate_hs_bricks.f90"]
     A --> F["user.for + umat.f90<br/>+ sdvini.f90"]
+    A --> G["ccx_umat.f90 + umat.f90"]
     D --> D2["Element-test simulations"]
     E --> E2["alpha, Hpp"]
     F --> F2["Abaqus analyses"]
+    G --> G2["CalculiX analyses"]
 ```
 
 ## Theory

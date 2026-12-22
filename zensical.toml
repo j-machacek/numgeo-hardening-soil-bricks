@@ -5,7 +5,7 @@
 [project]
 
 site_name = "numgeo-hardening-soil-bricks"
-site_description = "Hardening Soil (Matsuoka-Nakai, Bricks) — a Fortran implementation for Abaqus/UMAT and the incrementalDriver, developed for numgeo."
+site_description = "Hardening Soil (Matsuoka-Nakai, Bricks) — a Fortran implementation as a UMAT for Abaqus and CalculiX and for the incrementalDriver, developed for numgeo."
 site_author = "Jan Machaček"
 
 # Canonical URL of the published site. Adjust if you publish elsewhere.
@@ -27,6 +27,7 @@ nav = [
       { "Incremental driver" = "components/incremental-driver.md" },
       { "Calibration tool" = "components/calibration.md" },
       { "UMAT (Abaqus) interface" = "components/umat.md" },
+      { "UMAT (CalculiX) interface" = "components/calculix.md" },
   ]},
 
   { "Building the code" = "building.md" },
@@ -37,6 +38,7 @@ nav = [
       { "Base model vs. Benz (2007)" = "validation/hs-mn-benz.md" },
       { "BRICK extension vs. ZSoil" = "validation/hs-mn-bricks-zsoil.md" },
       { "UMAT (Abaqus) vs. numgeo" = "validation/umat-vs-numgeo.md" },
+      { "UMAT (CalculiX) vs. numgeo" = "validation/calculix-vs-numgeo.md" },
       { "Circular shallow foundation (Abaqus vs. numgeo)" = "validation/circular-shallow-foundation.md" },
   ]},
   

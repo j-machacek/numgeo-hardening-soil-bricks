@@ -71,7 +71,8 @@ two largest principal stresses are equal). Increments which are elastic and not 
 increments up to $4\times10^{-5}$) keep the elastic operator, which is their derivative.
 
 - The consistent tangent is **unsymmetric** (non-associated flow). In Abaqus the material needs
-  `*User Material, constants=17, unsymm`.
+  `*User Material, constants=17, unsymm`. CalculiX uses its symmetric part only, see
+  [UMAT (CalculiX) interface](components/calculix.md#tangent-operator-and-convergence).
 - A plastic integration point costs 6 additional stress updates per call (4 for `ntens = 4`), twice as many
   with central differences.
 - On the failure surface the consistent tangent is in general not elliptic for $\psi < \varphi$; in a
@@ -87,7 +88,7 @@ The [incremental driver](components/incremental-driver.md#optional-consistent-ta
 
 ## State variables (`statev`)
 
-The model requires **`nstatev = 73`** state variables:
+The model requires **`nstatev = 73`** state variables (the UMAT accepts more, the additional ones are not used):
 
 | # | Symbol | Description |
 |---|--------|-------------|

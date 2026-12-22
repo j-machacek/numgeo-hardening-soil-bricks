@@ -1,0 +1,106 @@
+** numgeo-hardening-soil-bricks | Glacial till | Triaxial compression, unloading and reloading
+** Written by cases.py. Unit cube, stresses in kPa
+*Node
+1, 0, 0, 0
+2, 1, 0, 0
+3, 1, 1, 0
+4, 0, 1, 0
+5, 0, 0, 1
+6, 1, 0, 1
+7, 1, 1, 1
+8, 0, 1, 1
+*Element, type=u8-solid-3d
+1, 1, 2, 3, 4, 5, 6, 7, 8
+*Elset, elset=soil
+1
+*Nset, nset=n1
+1
+*Nset, nset=n2
+2
+*Nset, nset=n3
+3
+*Nset, nset=n4
+4
+*Nset, nset=n5
+5
+*Nset, nset=n6
+6
+*Nset, nset=n7
+7
+*Nset, nset=n8
+8
+*Material, name=soil, phases=1
+*Mechanical=Hardening-Soil-MN-Bricks
+8500, 6150, 25750, 0.7, 6, 28, 6, 0.29
+100, 0.8, 0.9, 15460, 0.517, 9608, 0.0003, 60000
+*Optional mechanical parameter
+tangent, 2
+*Density
+1.8
+*Assign material, elset=soil, material=soil
+*Initial conditions, type=stress, homogeneous
+soil, -100, -100, -100
+*Amplitude, name=path, type=tabular
+0, 0
+0.4, 0.5
+0.6, 0.4
+1, 1
+*Step, name=loading, inc=100000, maxiter=40
+*Static
+0.005, 1, 1e-6, 0.005
+*Solver, pardiso
+*Controls, u, modify
+1.e-6, 1.e-8, 1.e-9, 1.e-12, 1.e-12, 1.
+*Boundary, amplitude=path
+n1, u1, 0
+n1, u2, 0
+n1, u3, 0
+n2, u2, 0
+n2, u3, 0
+n3, u2, -0.02
+n3, u3, 0
+n4, u1, 0
+n4, u2, -0.02
+n4, u3, 0
+n5, u1, 0
+n5, u2, 0
+n6, u2, 0
+n7, u2, -0.02
+n8, u1, 0
+n8, u2, -0.02
+*Cload, instant
+n2, x, -25
+*Cload, instant
+n3, x, -25
+*Cload, instant
+n5, z, -25
+*Cload, instant
+n6, x, -25
+*Cload, instant
+n6, z, -25
+*Cload, instant
+n7, x, -25
+*Cload, instant
+n7, z, -25
+*Cload, instant
+n8, z, -25
+*Equation
+n2, u1, n3, u1
+*Equation
+n2, u1, n5, u3
+*Equation
+n2, u1, n6, u1
+*Equation
+n2, u1, n6, u3
+*Equation
+n2, u1, n7, u1
+*Equation
+n2, u1, n7, u3
+*Equation
+n2, u1, n8, u3
+*Output, print
+*Frequency=1
+*Integration point, elset=soil
+s, e, stress-precon, strain-dev-pl
+*End step
+*End input

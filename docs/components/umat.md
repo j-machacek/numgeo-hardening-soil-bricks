@@ -5,7 +5,8 @@
 A minimal Abaqus **UMAT** library for the Hardening-Soil-MN-Bricks model. Deliberately small:
 three files of its own (`umat.f90`, `sdvini.f90`, `user.for`), plus the same three shared files
 used by the other two components, with no dependency on the incremental driver, the calibration
-tool, or the example infrastructure beyond that.
+tool, or the example infrastructure beyond that. The same `umat.f90` also runs in CalculiX, see
+[UMAT (CalculiX) interface](calculix.md).
 
 ## Source & build
 
@@ -132,7 +133,7 @@ The exact default location depends on your Abaqus version, for example:
   the parent code's material-point response.
 - A second example applies the same UMAT to a spatially non-uniform boundary-value problem: an
   axisymmetric circular shallow foundation loaded to $1000\,\mathrm{kPa}$. The Abaqus input deck
-  and run script are shipped in `examples/umat/circular footing/circular-footing - Kopie/`; see
+  and run script are shipped in `examples/umat/circular footing/circular-footing/`; see
   [Axisymmetric circular shallow foundation](../validation/circular-shallow-foundation.md) for the
   model definition, input-file links and the direct comparison with native numgeo.
 

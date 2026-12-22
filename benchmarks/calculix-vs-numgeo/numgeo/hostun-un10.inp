@@ -1,0 +1,80 @@
+** numgeo-hardening-soil-bricks | Dense Hostun sand | Constrained unloading
+** Written by cases.py. Unit cube, stresses in kPa
+*Node
+1, 0, 0, 0
+2, 1, 0, 0
+3, 1, 1, 0
+4, 0, 1, 0
+5, 0, 0, 1
+6, 1, 0, 1
+7, 1, 1, 1
+8, 0, 1, 1
+*Element, type=u8-solid-3d
+1, 1, 2, 3, 4, 5, 6, 7, 8
+*Elset, elset=soil
+1
+*Nset, nset=n1
+1
+*Nset, nset=n2
+2
+*Nset, nset=n3
+3
+*Nset, nset=n4
+4
+*Nset, nset=n5
+5
+*Nset, nset=n6
+6
+*Nset, nset=n7
+7
+*Nset, nset=n8
+8
+*Material, name=soil, phases=1
+*Mechanical=Hardening-Soil-MN-Bricks
+30000, 30000, 90000, 0.55, 0, 42, 16, 0.25
+100, 0.4, 0.9, 65500, 1.46, 72028, 0.0002, 108000
+*Optional mechanical parameter
+tangent, 2
+*Density
+1.8
+*Assign material, elset=soil, material=soil
+*Initial conditions, type=stress, homogeneous
+soil, -10, -10, -10
+*Amplitude, name=path, type=tabular
+0, 0
+1, 1
+*Step, name=loading, inc=100000, maxiter=40
+*Static
+0.005, 1, 1e-6, 0.005
+*Solver, pardiso
+*Boundary, amplitude=path
+n1, u1, 0
+n1, u2, 0
+n1, u3, 0
+n2, u1, 0
+n2, u2, 0
+n2, u3, 0
+n3, u1, 0
+n3, u2, 2e-05
+n3, u3, 0
+n4, u1, 0
+n4, u2, 2e-05
+n4, u3, 0
+n5, u1, 0
+n5, u2, 0
+n5, u3, 0
+n6, u1, 0
+n6, u2, 0
+n6, u3, 0
+n7, u1, 0
+n7, u2, 2e-05
+n7, u3, 0
+n8, u1, 0
+n8, u2, 2e-05
+n8, u3, 0
+*Output, print
+*Frequency=1
+*Integration point, elset=soil
+s, e, stress-precon, strain-dev-pl
+*End step
+*End input

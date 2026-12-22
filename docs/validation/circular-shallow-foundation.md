@@ -51,6 +51,11 @@ finite-element equilibrium iterations.
     (release `2026-08`). The benchmark has not been recomputed with the present version, whose UMAT has not been
     run in Abaqus yet.
 
+!!! info "CalculiX"
+    The same foundation was computed with the present version and the same mesh in CalculiX and in native
+    numgeo, up to 400 kPa, see
+    [UMAT (CalculiX) vs. numgeo](calculix-vs-numgeo.md#circular-shallow-foundation).
+
 ## Input files
 
 The Abaqus files for this benchmark are shipped with the repository in
@@ -58,7 +63,7 @@ The Abaqus files for this benchmark are shipped with the repository in
 
 - [`input-abaqus.inp`](https://github.com/j-machacek/numgeo-hardening-soil-bricks/blob/HEAD/examples/umat/circular%20footing/circular-footing/input-abaqus.inp) - complete Abaqus axisymmetric input deck, including mesh,
   sets, material definition, initial stresses, boundary conditions and loading;
-- [`run.bat`](https://github.com/j-machacek/numgeo-hardening-soil-bricks/blob/HEAD/examples/umat/circular%20footing/circular-footinge/run.bat) - convenience command for submitting the model as job `sim` with the
+- [`run.bat`](https://github.com/j-machacek/numgeo-hardening-soil-bricks/blob/HEAD/examples/umat/circular%20footing/circular-footing/run.bat) - convenience command for submitting the model as job `sim` with the
   supplied `user.for` UMAT bundle.
 
 [:octicons-file-directory-16: Browse the benchmark input folder](https://github.com/j-machacek/numgeo-hardening-soil-bricks/tree/HEAD/examples/umat/circular%20footing/circular-footing){ target="_blank" }

@@ -10,7 +10,8 @@ build for element tests, a standalone
 [calibration tool](https://j-machacek.github.io/numgeo-hardening-soil-bricks/components/calibration.html)
 for the internal constants `alpha`/`Hpp`, and a minimal
 [UMAT interface](https://j-machacek.github.io/numgeo-hardening-soil-bricks/components/umat.html)
-for Abaqus.
+for Abaqus, which also runs in
+[CalculiX](https://j-machacek.github.io/numgeo-hardening-soil-bricks/components/calculix.html).
 
 **Full documentation:** <https://j-machacek.github.io/numgeo-hardening-soil-bricks/>
 

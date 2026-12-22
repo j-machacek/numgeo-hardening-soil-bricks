@@ -53,7 +53,8 @@ theory manual.
 
 | Component | Change |
 |---|---|
-| UMAT (Abaqus) | 16 material constants work as before. Optional 17th constant: tangent operator (`2` = consistent tangent, needs `unsymm`). A cutback request of the model sets `PNEWDT = 0.25`. Stops with a message if `Ei = 0` is given, as for `alpha = Hpp = 0`. |
+| UMAT (Abaqus) | 16 material constants work as before. Optional 17th constant: tangent operator (`2` = consistent tangent, needs `unsymm`). A cutback request of the model sets `PNEWDT = 0.25`. Stops with a message if `Ei = 0` is given, as for `alpha = Hpp = 0`. More than 73 state variables are accepted. Errors end the job with a nonzero exit status. |
+| UMAT (CalculiX) | New: `ccx_umat.f90` assembles the UMAT for CalculiX, see [UMAT (CalculiX) interface](components/calculix.md). |
 | Incremental driver | Optional 17th property as for the UMAT. The wrapper stops with a message if the model requests a cutback. Output format one character wider (`g18.11`, same columns): the old format printed asterisks for values such as $-99.999999999996$. `Ei = 0`: `Ei` is determined at the first call, together with `alpha` and `Hpp` if both are zero. |
 | Calibration tool | Accepts a parameter file with 16 or 17 properties. Determines the constants given as zero, as numgeo does: `Ei` if it is zero, `alpha` and `Hpp` if both are zero. Given `alpha` and `Hpp` are kept; the release `2026-08` overwrote them. |
 | Compatibility layer | New routine `cartesian_to_principal_stress` (principal stresses by Jacobi iteration). |
@@ -90,6 +91,8 @@ the driver example by $6\times10^{-4}\,\text{kPa}$ at most.
 - With the cap centred at the origin, the cap yields where $q^2/\alpha^2 + p^2 = p_p^2$ for every cohesion
   (stress-point test of numgeo: $345.09$&nbsp;kPa as the closed form, for $c = 0$ to $2000$&nbsp;kPa), and
   isotropic compression agrees with its closed form within $0.3\,\%$.
+- The UMAT in CalculiX 2.24 agrees with native numgeo on 40 element tests and on the circular shallow
+  foundation, see [UMAT (CalculiX) vs. numgeo](validation/calculix-vs-numgeo.md).
 - The UMAT bundle (`user.for`) compiles as one free-form file with the compiler options of an Abaqus
   environment file.
 - **Not checked:** the UMAT has not been run in Abaqus with this version. The Abaqus results of the

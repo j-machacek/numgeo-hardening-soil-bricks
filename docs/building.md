@@ -3,7 +3,8 @@
 Ready-to-use **Visual Studio** projects are provided for the incremental driver and the
 calibration tool, so you can get started without setting up a build system by hand. The UMAT
 interface is built by Abaqus itself as part of a job rather than with a separate project — see
-[UMAT (Abaqus) interface](components/umat.md) for the one compiler setting it needs. A portable
+[UMAT (Abaqus) interface](components/umat.md) for the one compiler setting it needs — or linked into
+CalculiX, see [UMAT (CalculiX) interface](components/calculix.md). A portable
 `gfortran` command line is also given for every component, for Linux/macOS or if you simply
 prefer the command line.
 
@@ -92,6 +93,18 @@ checked with the standard 132-character free-form line limit.
     compiler setting and folder layout described on the
     [UMAT (Abaqus) interface](components/umat.md) page) and let Abaqus's own build step compile
     it as part of the job.
+
+=== "UMAT (CalculiX)"
+
+    In the source folder of CalculiX (`CalculiX/ccx_2.24/src`), with the path of this repository in `repo`:
+
+    ```bash
+    gfortran -O2 -frecursive -fopenmp -c "$repo/src/hs-bricks-umat/ccx_umat.f90" -o umat.o
+    make
+    ```
+
+    `ccx_umat.f90` includes the four other source files. The object replaces the empty `umat.f` of the
+    CalculiX sources; see [UMAT (CalculiX) interface](components/calculix.md).
 
 !!! note "Compile order matters"
     In every case, `precision_.f90` must be compiled before `compatibility_numgeo_.f90`, which

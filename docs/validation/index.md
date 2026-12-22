@@ -1,8 +1,8 @@
 # Validation
 
-The verification suite combines three element-test comparisons with one axisymmetric
+The verification suite combines element-test comparisons with an axisymmetric
 boundary-value benchmark. Two element tests compare the constitutive response against published
-external references, while the remaining examples cross-check the Abaqus UMAT interface against
+external references, while the remaining examples cross-check the UMAT in Abaqus and in CalculiX against
 the parent code, numgeo, first at material-point level and then in a spatially non-uniform finite-element analysis.
 
 <div class="hsb-grid" markdown>
@@ -28,6 +28,13 @@ BRICK extension does not overshoot. <br>
 The same test run through Abaqus/UMAT and through native numgeo: confirms the UMAT interface
 reproduces the parent code's results rather than behaving as an independent reimplementation. <br>
 [:octicons-arrow-right-16: Details](umat-vs-numgeo.md)
+</div>
+
+<div class="hsb-card" markdown>
+### :material-compare-horizontal: UMAT (CalculiX) vs. numgeo
+The same UMAT in the free solver CalculiX: 40 element tests on two soils and the circular shallow
+foundation, each compared with native numgeo. <br>
+[:octicons-arrow-right-16: Details](calculix-vs-numgeo.md)
 </div>
 
 <div class="hsb-card" markdown>

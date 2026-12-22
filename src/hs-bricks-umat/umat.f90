@@ -7,7 +7,7 @@
 !> date: 01.06.2026
 !
 ! DESCRIPTION:
-!> Minimal Abaqus UMAT interface for the Hardening-Soil-MN-Bricks model, forming a small
+!> Minimal UMAT interface (Abaqus, CalculiX) for the Hardening-Soil-MN-Bricks model, forming a small
 !> standalone library together with precision_.f90, compatibility_numgeo_.f90 and
 !> numgeo_hardening_soil_MN_bricks_.f90 (the standalone copy of the current numgeo constitutive
 !> module and its compatibility layer, see README.md in this folder). No other file in this library depends on
@@ -26,6 +26,7 @@
 !>* 21.08.2026, J. Machacek - Reject unsupported stress-vector layouts before entering the model; use modern character declarations
 !>* 10.11.2026, J. Machacek - Interface of the synchronised constitutive module: a cutback request of the model is passed to Abaqus through pnewdt; optional props(17) = tangent operator (1 = elastic operator, default; 2 = consistent tangent)
 !>* 15.11.2026, J. Machacek - Stop with a message also if Eiref (props(12)) is zero: it is determined with the calibration tool, as alpha and Hpp
+!>* 22.12.2026, J. Machacek - Also used by CalculiX (ccx_umat.f90): more than 73 state variables are accepted, *Dynamic steps of CalculiX are rejected (they start from zero stresses), errors end the program with a nonzero exit status
 !
 !> References
 !> This file is part of numgeo-hardening-soil-bricks, which is published in [1].
@@ -38,7 +39,7 @@
 !=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~~=~=~
   
 !
-! Abaqus user subroutine for constitutive models
+! User subroutine for constitutive models of Abaqus (user.for) and CalculiX (ccx_umat.f90)
 !
 
 subroutine umat(stress,statev,ddsdde,sse,spd,scd,rpl,ddsddt,drplde,drpldt, &
@@ -93,7 +94,7 @@ subroutine umat(stress,statev,ddsdde,sse,spd,scd,rpl,ddsddt,drplde,drpldt, &
     if (ndi /= 3 .or. (ntens /= 4 .and. ntens /= 6)) then
       write(*,*) 'Error: Hardening-Soil-MN-Bricks supports only NTENS=4 or NTENS=6 with NDI=3.'
       write(*,*) ' NDI = ', ndi, ', NSHR = ', nshr, ', NTENS = ', ntens
-      stop
+      error stop 1
     end if
 
     !
@@ -107,12 +108,22 @@ subroutine umat(stress,statev,ddsdde,sse,spd,scd,rpl,ddsddt,drplde,drpldt, &
     if (nprops /= NPROPS_REQUIRED .and. nprops /= NPROPS_OPTIONAL) then
       write(*,*) 'Error: nprops not correct for Hardening-Soil-MN-Bricks model. required nprops = ', NPROPS_REQUIRED, &
                  ' (or ', NPROPS_OPTIONAL, ' with the optional props(17) = tangent operator)'
-      stop
+      error stop 1
     end if
 
-    if (nstatev /= NSTATEV_REQUIRED) then
-      write(*,*) 'Error: nstatev not correct for Hardening-Soil-MN-Bricks model. required nstatev = ', NSTATEV_REQUIRED
-      stop
+    ! CalculiX allocates the largest *Depvar of all materials for every integration point
+    if (nstatev < NSTATEV_REQUIRED) then
+      write(*,*) 'Error: nstatev not correct for Hardening-Soil-MN-Bricks model. required nstatev >= ', NSTATEV_REQUIRED
+      error stop 1
+    end if
+
+    ! CalculiX (version 2.24) computes the initial accelerations of a *Dynamic step in a call with KINC = 0 and the
+    ! time increment 1.23571113e-20. It passes zero stresses and continues with the returned ones: the stress
+    ! state at the start of the step is lost. *Static steps of CalculiX do not make this call.
+    if (kinc == 0 .and. dtime > 0.0_rk .and. dtime < 1.0e-19_rk) then
+      write(*,*) 'Error: Hardening-Soil-MN-Bricks cannot be used in *Dynamic steps of CalculiX. CalculiX sets the ' // &
+                 'stresses to zero at the start of these steps. Use *Static steps.'
+      error stop 1
     end if
 
     ! Optional property props(17): tangent operator returned in ddsdde. 1 (default, nprops = 16): elastic
@@ -125,15 +136,15 @@ subroutine umat(stress,statev,ddsdde,sse,spd,scd,rpl,ddsddt,drplde,drpldt, &
           (tangent /= 1_ik .and. tangent /= 2_ik)) then
         write(*,*) 'Error: props(17) (tangent operator) of the Hardening-Soil-MN-Bricks model must be 1 or 2. ', &
                    'props(17) = ', props(NPROPS_OPTIONAL)
-        stop
+        error stop 1
       end if
     end if
 
     ! Note: props(12) = Eiref, props(13) = alpha and props(14) = Hpp are internal constants; they are obtained
     ! once from the primary parameters using the routines optimize_hs_bricks_initial_stiffness and
     ! optimize_hs_bricks_internal_constants (see README). They are not determined here: this should be executed
-    ! only once at the very beginning of an analysis, and Abaqus calls the UMAT for every integration point. In
-    ! Abaqus another approach would be required, e.g.
+    ! only once at the very beginning of an analysis, and Abaqus and CalculiX call the UMAT for every integration
+    ! point. In Abaqus another approach would be required, e.g.
     ! 1) using statevs to store the parameters. Then the material model needs some modification.
     ! 2) using uexternaldb to interact with abaqus before the first call of the constitutive model
     ! Use the standalone calibration tool (tools/calibrate_hs_bricks.f90) beforehand instead.
@@ -144,7 +155,7 @@ subroutine umat(stress,statev,ddsdde,sse,spd,scd,rpl,ddsddt,drplde,drpldt, &
                  '(props(12)) is zero, or alpha (props(13)) and Hpp (props(14)) are both zero. Determine ' // &
                  'them beforehand with the executable numgeo-hs-bricks-calibration shipped with this code ' // &
                  'and pass them via the props array.'
-      stop
+      error stop 1
     end if
 
     ! The state of the first increment of the analysis is initialised by the model for kstep = 1 and kinc = 1.
@@ -153,8 +164,8 @@ subroutine umat(stress,statev,ddsdde,sse,spd,scd,rpl,ddsddt,drplde,drpldt, &
                                   props,nprops,kstep,kinc,request_cutback,tangent)
 
     ! No admissible stress state was found for this strain increment (return mapping and refined substeps
-    ! failed): the model has left stress and state variables unchanged. Abaqus abandons the increment and
-    ! repeats it with a quarter of the time increment.
+    ! failed): the model has left stress and state variables unchanged. The solver abandons the increment
+    ! and repeats it with a quarter of the time increment.
     if (request_cutback) pnewdt = 0.25_rk
 
   else
@@ -165,7 +176,7 @@ subroutine umat(stress,statev,ddsdde,sse,spd,scd,rpl,ddsddt,drplde,drpldt, &
     write(*,*) ' '
     write(*,*) 'choose one of the following models:'
     write(*,*) 'HARDENING-SOIL-MN-BRICKS'
-    stop
+    error stop 1
 
   end if
 

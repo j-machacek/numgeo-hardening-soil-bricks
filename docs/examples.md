@@ -2,7 +2,8 @@
 
 Four ready-to-run examples are shipped in `examples/`: two standalone examples with pre-built
 executables and two Abaqus/UMAT examples, comprising a single-element test and an axisymmetric
-circular shallow-foundation boundary-value problem.
+circular shallow-foundation boundary-value problem. Input files for CalculiX are part of the
+[comparison with numgeo](#calculix-examples) in `benchmarks/`.
 
 ```
 examples/
@@ -11,7 +12,7 @@ examples/
 └── umat/
     ├── element test/      → triax-hs-bricks.inp + comparison data
     └── circular footing/
-        └── circular-footing - Kopie/ → input-abaqus.inp + run.bat
+        └── circular-footing/ → input-abaqus.inp + run.bat
 ```
 
 ---
@@ -196,10 +197,34 @@ at spatially varying stress states within a global finite-element equilibrium pr
 
 The files are available directly in the repository:
 
-- [`input-abaqus.inp`](https://github.com/j-machacek/numgeo-hardening-soil-bricks/blob/HEAD/examples/umat/circular%20footing/circular-footing%20-%20Kopie/input-abaqus.inp)
-- [`run.bat`](https://github.com/j-machacek/numgeo-hardening-soil-bricks/blob/HEAD/examples/umat/circular%20footing/circular-footing%20-%20Kopie/run.bat)
-- [:octicons-file-directory-16: complete circular-footing example folder](https://github.com/j-machacek/numgeo-hardening-soil-bricks/tree/HEAD/examples/umat/circular%20footing/circular-footing%20-%20Kopie){ target="_blank" }
+- [`input-abaqus.inp`](https://github.com/j-machacek/numgeo-hardening-soil-bricks/blob/HEAD/examples/umat/circular%20footing/circular-footing/input-abaqus.inp)
+- [`run.bat`](https://github.com/j-machacek/numgeo-hardening-soil-bricks/blob/HEAD/examples/umat/circular%20footing/circular-footing/run.bat)
+- [:octicons-file-directory-16: complete circular-footing example folder](https://github.com/j-machacek/numgeo-hardening-soil-bricks/tree/HEAD/examples/umat/circular%20footing/circular-footing){ target="_blank" }
 
 For the complete model description and interpretation, see
 [Axisymmetric circular shallow foundation](validation/circular-shallow-foundation.md).
 
+---
+
+## CalculiX examples
+
+The input files of the [comparison with numgeo](validation/calculix-vs-numgeo.md) are complete CalculiX jobs. Link the
+UMAT into CalculiX first, see [UMAT (CalculiX) interface](components/calculix.md), then start for example the drained
+triaxial compression test of dense Hostun sand:
+
+```
+cd benchmarks/calculix-vs-numgeo/calculix
+ccx -i hostun-cd
+```
+
+The stresses, strains and state variables of all integration points are written to `hostun-cd.dat`. At $3\,\%$ axial
+compression the vertical stress is $-466.4\,\text{kPa}$, i.e. $q = 366.4\,\text{kPa}$.
+
+| File in `benchmarks/calculix-vs-numgeo/` | Content |
+|---|---|
+| `calculix/<soil>-<path>.inp` | 40 element tests: triaxial tests, oedometer, plane strain, simple shear, load cycles |
+| `numgeo/<soil>-<path>.inp` | The same tests for numgeo |
+| `calculix/hostun-cdoc.inp` | Example with a prescribed preconsolidation stress |
+| `cases.py` | Definition of the soils and paths, writes the input files |
+| `footing.py` | Circular shallow foundation with a fine and a coarse mesh: writes the input files (`--write-decks`), runs and compares both solvers |
+| `evaluate.py`, `plot.py` | Comparison and figures |
